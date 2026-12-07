@@ -21,3 +21,41 @@ jobs:
           cache: maven
       - name: Build ve birim testleri
         run: ./mvnw -B verify
+
+  database:
+    name: SQL Server 2022 migration ve testler
+    runs-on: ubuntu-latest
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: 'Y'
+          MSSQL_SA_PASSWORD: ${{ secrets.CI_MSSQL_SA_PASSWORD || 'Ci_Only_Strong!Pass2026' }}
+          MSSQL_COLLATION: Turkish_CI_AS
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' -b"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+          --health-start-period 20s
+    env:
+      MSSQL_SERVER: localhost,1433
+      MSSQL_USER: sa
+      MSSQL_PASSWORD: ${{ secrets.CI_MSSQL_SA_PASSWORD || 'Ci_Only_Strong!Pass2026' }}
+      MSSQL_DB: AnadoluHotels
+    steps:
+      - uses: actions/checkout@v4
+      - name: sqlcmd'yi servis konteynerinden kullan
+        run: echo "SQLCMD=docker exec -i -e SQLCMDPASSWORD ${{ job.services.mssql.id }} /opt/mssql-tools18/bin/sqlcmd" >> "$GITHUB_ENV"
+      - name: Bootstrap
+        run: python3 scripts/migrate.py bootstrap
+      - name: Migration'lar
+        run: python3 scripts/migrate.py migrate
+      - name: Migration'lar ikinci kez (idempotent olmalı)
+        run: python3 scripts/migrate.py migrate
+      - name: Seed
+        run: python3 scripts/migrate.py seed
+      - name: SQL testleri
+        run: python3 scripts/migrate.py test
