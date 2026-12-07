@@ -1,0 +1,16 @@
+# Kararlar
+
+`docs/project-contract.md` ile çelişen her karar buraya tarihli olarak yazılır. Bir karar SQL, Java ve frontend'i etkiliyorsa üçü aynı PR'da uyarlanır.
+
+| Tarih | Karar | Gerekçe | Etkilediği katmanlar |
+| --- | --- | --- | --- |
+| 2026-12-07 | Takvim 12 oturumdan 18 güne çıkarıldı: her gün bir Alp, bir Efe commit'i (`docs/roadmap-18-gun.md`). Teslim 25 Aralık. | Eski takvim (7 Kasım–1 Aralık) geçti. | Tümü |
+| 2026-12-07 | Kapsamdan çıkarılanlar (P2, zaman kalırsa): `reviews`, `hotel_images` yükleme, olanak yönetim ekranı. `amenities` yalnızca seed ile. | 18 günde zorunlu çekirdek önce gelir; bunlar puan getirmiyor. | DB, API, frontend |
+| 2026-12-07 | Ödemede `idempotency_key` + `request_hash` yerine `UNIQUE(reservation_id, operation_type)` yeterli. `sp_getapplock` kullanılmaz. | Çift satışı `room_night_locks` PK'si zaten engelliyor; ek karmaşıklık gereksiz. | DB, API |
+| 2026-12-07 | `migrate.py` checksum'sız, sıralı ve idempotent (uygulanan sürüm `schema_migrations`'ta). `security.sql` isteğe bağlı. | Basitlik. | DB, scripts |
+| 2026-12-07 | Çakışma trigger'ı okunur hata verir: `THROW 51001, 'Oda bu tarihlerde dolu'`. PK yalnızca eşzamanlılık güvencesi. | Videoda hatanın trigger'dan geldiği açıkça görünmeli. | DB, API hata eşlemesi |
+| 2026-12-07 | `usp_check_out` yalnızca test veritabanında etkin `@SimulateFailure` parametresi alır (ödeme satırından sonra hata). | ROLLBACK'i videoda önce/sonra sorgusuyla göstermek için. | DB, test |
+| 2026-12-07 | Spring Boot 4.1.3 (4.1.x son yama), springdoc 3.2.1. | Sözleşmedeki 4.1.2'nin yaması; Initializr yerine Maven Central'dan doğrulandı. | Backend |
+| 2026-12-07 | Canlı ortam: backend + SQL Server Alp'in Mac'inde Docker, Cloudflare Tunnel ile `api.otel.<alan-adı>`; frontend Cloudflare Pages ile `otel.<alan-adı>`. Yedek: Azure SQL ücretsiz katman. | Ekip kararı. Cloudflare SQL Server barındırmaz. | Deploy |
+| 2026-12-07 | SQL testleri her PR'da GitHub Actions'ta SQL Server 2022 servis konteynerinde koşar. | Kişisel makineye bağımlı olmadan trigger/prosedürleri gerçek motorla doğrulamak. | CI, DB |
+| 2026-12-07 | Önceki çalışmalar (`backend/`, `database/`, eski README) `archive/eski-calismalar/` altına taşındı. | Yeni yapıyla karışmasın, geçmiş kaybolmasın. | Depo |
