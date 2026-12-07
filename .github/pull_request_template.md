@@ -9,7 +9,7 @@
 
 ## Çalıştırılan kontroller
 
-- [ ] `./mvnw -B verify` (backend)
+- [ ] `./mvnw -B verify` (backend, CI)
 - [ ] `database/tests` (CI'daki SQL Server)
 - [ ] `npm run build` (frontend)
 
