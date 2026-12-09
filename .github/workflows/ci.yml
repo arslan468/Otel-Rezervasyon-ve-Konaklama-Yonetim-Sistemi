@@ -1,39 +1,66 @@
+# ==============================================================================
+# CI (Sürekli Entegrasyon) — GitHub Actions
+# ------------------------------------------------------------------------------
+# NE YAPAR?
+#   main'e her push'ta ve her pull request'te iki iş paralel çalışır:
+#     1) backend  : Spring Boot projesini derler ve birim testlerini koşar.
+#     2) database : Gerçek bir SQL Server 2022 konteyneri açar; scripts/migrate.py ile
+#                   veritabanını sıfırdan kurar, migration'ları İKİ KEZ çalıştırır
+#                   (ikincide hepsi "atlandı" olmalı = tekrar çalıştırılabilirlik kanıtı),
+#                   örnek veriyi yükler ve database/tests altındaki SQL testlerini koşar.
+#   PR sayfasında yeşil tik görünmesi, kodun derlendiğini ve trigger/prosedür/kısıtların
+#   gerçek veritabanı motorunda doğrulandığını gösterir.
+#
+# NEDEN GERÇEK SQL SERVER?
+#   H2 gibi sahte veritabanları T-SQL trigger ve prosedürlerini çalıştıramaz. Hocanın
+#   istediği iş kuralları (çakışma engeli, ROLLBACK) ancak gerçek motorda kanıtlanır.
+# ==============================================================================
 name: CI
 
 on:
   push:
-    branches: [main]
-  pull_request:
+    branches: [main]     # main'e merge edilen her değişiklik
+  pull_request:          # açılan/güncellenen her PR
 
 jobs:
+  # ----------------------------------------------------------------------------
+  # 1) BACKEND: Java 21 + Maven ile derleme ve birim testleri
+  # ----------------------------------------------------------------------------
   backend:
     name: Backend build ve testler
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: backend
+        working-directory: backend   # komutlar backend/ klasöründe çalışsın
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v4    # depoyu sanal makineye indir
+      - uses: actions/setup-java@v4  # Java 21 kur
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
+          cache: maven               # bağımlılıkları önbelleğe al, sonraki koşular hızlansın
       - name: Build ve birim testleri
-        run: ./mvnw -B verify
+        run: ./mvnw -B verify        # derle + test et + jar üret; bir test düşerse iş kırmızı olur
 
+  # ----------------------------------------------------------------------------
+  # 2) DATABASE: SQL Server 2022 üzerinde migration ve SQL testleri
+  # ----------------------------------------------------------------------------
   database:
     name: SQL Server 2022 migration ve testler
     runs-on: ubuntu-latest
     services:
+      # "Servis konteyneri": iş boyunca arka planda çalışan SQL Server.
       mssql:
-        image: mcr.microsoft.com/mssql/server:2022-latest
+        image: mcr.microsoft.com/mssql/server:2022-latest   # Microsoft'un resmi imajı
         env:
-          ACCEPT_EULA: 'Y'
+          ACCEPT_EULA: 'Y'                 # lisans sözleşmesini kabul
+          # Yalnızca CI'daki geçici sunucunun şifresi; gerçek bir sisteme ait değil.
+          # İstenirse depo ayarlarında CI_MSSQL_SA_PASSWORD secret'ı ile değiştirilebilir.
           MSSQL_SA_PASSWORD: ${{ secrets.CI_MSSQL_SA_PASSWORD || 'Ci_Only_Strong!Pass2026' }}
-          MSSQL_COLLATION: Turkish_CI_AS
+          MSSQL_COLLATION: Turkish_CI_AS   # sunucu varsayılan karşılaştırma kuralı (bootstrap.sql ile aynı)
         ports:
-          - 1433:1433
+          - 1433:1433                      # SQL Server'ın standart portu
+        # Sağlık kontrolü: SQL Server sorgu kabul edene kadar adımlar başlamaz.
         options: >-
           --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' -b"
           --health-interval 10s
@@ -41,12 +68,15 @@ jobs:
           --health-retries 12
           --health-start-period 20s
     env:
+      # migrate.py bu değişkenlerle bağlanır (bkz. scripts/migrate.py başlığı).
       MSSQL_SERVER: localhost,1433
       MSSQL_USER: sa
       MSSQL_PASSWORD: ${{ secrets.CI_MSSQL_SA_PASSWORD || 'Ci_Only_Strong!Pass2026' }}
       MSSQL_DB: AnadoluHotels
     steps:
       - uses: actions/checkout@v4
+      # Sanal makinede sqlcmd kurulu olmayabilir; SQL Server konteynerinin içindeki
+      # sqlcmd'yi "docker exec" ile kullanıyoruz. -e SQLCMDPASSWORD şifreyi konteynere aktarır.
       - name: sqlcmd'yi servis konteynerinden kullan
         run: echo "SQLCMD=docker exec -i -e SQLCMDPASSWORD ${{ job.services.mssql.id }} /opt/mssql-tools18/bin/sqlcmd" >> "$GITHUB_ENV"
       - name: Bootstrap

@@ -14,25 +14,41 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /**
- * Hataları ApiError biçimine çevirir. SQL metni veya stacktrace yanıta konmaz.
- * SQL custom hata kodları (51001-51010) 5. günde eşlenecek.
+ * Bütün controller'lardan fırlayan hataları tek bir yerde yakalayıp ApiError JSON'una çevirir.
+ *
+ * NE YAPAR: @RestControllerAdvice, Spring'e "controller'larda yakalanmayan istisnalar buraya gelsin"
+ * der. Hata türüne göre uygun @ExceptionHandler metodu seçilir (en özel tür önce eşleşir).
+ *
+ * NEDEN: (1) Frontend her hatada aynı biçimi alır (ApiError), ekranda code'a göre mesaj gösterir.
+ * (2) GÜVENLİK: SQL metni, tablo adı veya stacktrace ASLA yanıta konmaz; saldırgan şemayı öğrenemez.
+ * Ayrıntı sadece sunucu loguna traceId ile yazılır; kullanıcı traceId'yi bildirirse log'da bulunur.
+ *
+ * BAĞLANTILAR: DomainException (servis katmanının fırlattığı iş kuralı hataları), ApiError (yanıt biçimi),
+ * ClockConfig (zaman damgası). 5. günde SQL Server'ın THROW ile ürettiği özel hata kodları
+ * (51001 = oda dolu / çakışma, ... 51010) burada uygun HTTP koduna (409 vb.) eşlenecek.
+ * Test: src/test/.../GlobalExceptionHandlerTest.
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    // Zaman damgası için inject edilen saat (ClockConfig); testte sabit saat verilir.
     private final Clock clock;
 
     public GlobalExceptionHandler(Clock clock) {
         this.clock = clock;
     }
 
+    // İş kuralı ihlali: servis katmanı bilerek fırlattı; status ve code istisnanın içinde hazır.
+    // Örn. DomainException.conflict("ROOM_UNAVAILABLE", ...) -> 409.
     @ExceptionHandler(DomainException.class)
     public ResponseEntity<ApiError> handleDomain(DomainException ex) {
         return build(ex.getStatus(), ex.getCode(), ex.getMessage(), List.of());
     }
 
+    // @Valid ile işaretli istek gövdesi doğrulamayı geçemedi (ör. @NotBlank alan boş).
+    // Her hatalı alan fieldErrors listesine eklenir; frontend ilgili input'un altında gösterir.
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException ex) {
         List<ApiError.FieldError> fields = ex.getBindingResult().getFieldErrors().stream()
@@ -41,6 +57,8 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Gönderilen alanlarda hata var.", fields);
     }
 
+    // Beklenmeyen her şey (NullPointer, SQL hatası vb.) en son buraya düşer.
+    // Gerçek mesaj sadece loga yazılır; kullanıcıya genel bir Türkçe mesaj + traceId döner.
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> handleUnexpected(Exception ex) {
         String traceId = UUID.randomUUID().toString();
@@ -50,6 +68,7 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);
     }
 
+    // Ortak yardımcı: ApiError'ı kurar, her yanıta yeni bir traceId verir.
     private ResponseEntity<ApiError> build(HttpStatus status, String code, String message,
                                            List<ApiError.FieldError> fields) {
         ApiError body = new ApiError(Instant.now(clock), status.value(), code, message, fields,

@@ -1,0 +1,227 @@
+%% =============================================================================
+%% Anadolu Hotels — ER Diyagramı (Mermaid erDiagram)
+%% -----------------------------------------------------------------------------
+%% NE GÖSTERİR?
+%%   Veritabanındaki tüm tabloları (V001 katalog + V002 işlem), birincil anahtarlarını (PK),
+%%   yabancı anahtarlarını (FK) ve ilişkilerin sayısallığını (1-1, 1-N, N-N).
+%%
+%% NASIL OKUNUR? (Crow's foot / kaz ayağı gösterimi)
+%%   ||  : tam olarak bir         |o : sıfır ya da bir
+%%   |{  : bir ya da çok          o{ : sıfır ya da çok
+%%   Örnek: HOTELS ||--o{ ROOM_TYPES  = "bir otelin sıfır ya da çok oda tipi vardır,
+%%          her oda tipi tam olarak bir otele aittir."
+%%
+%% PDF TABLO ADLARI (parantez içinde):
+%%   room_types (OdaTipi), rooms (Oda), season_prices (SezonFiyati), guests (Misafir),
+%%   users (Kullanici), staff (Personel), reservations (Rezervasyon), stays (Konaklama),
+%%   extra_services (EkHizmet), stay_services (KonaklamaHizmeti), payments (Odeme),
+%%   cleaning_tasks (TemizlikKaydi), audit_logs (IslemLog)
+%%
+%% GÖRÜNTÜLEME: GitHub bu dosyayı doğrudan çizer; ayrıca https://mermaid.live adresine
+%%   yapıştırılarak PNG/SVG alınabilir (final rapordaki ER görseli buradan üretilir).
+%% Yardımcı tablolar: calendar_dates (gece takvimi), schema_migrations (kurulum geçmişi; ilişkisi yok).
+%% =============================================================================
+erDiagram
+    %% ---------------- KATALOG (V001) ----------------
+    HOTELS ||--o{ ROOM_TYPES : "sahip olur"
+    HOTELS ||--o{ EXTRA_SERVICES : "sunar"
+    HOTELS |o--o{ STAFF : "çalıştırır (MANAGER için NULL)"
+    HOTELS ||--o{ HOTEL_AMENITIES : ""
+    AMENITIES ||--o{ HOTEL_AMENITIES : ""
+    ROOM_TYPES ||--o{ ROOMS : "içerir"
+    ROOM_TYPES ||--o{ SEASON_PRICES : "fiyatlanır"
+    GUESTS |o--o| USERS : "hesap (GUEST)"
+    STAFF |o--o| USERS : "hesap (RECEPTION/ADMIN)"
+
+    %% ---------------- İŞLEM (V002) ----------------
+    GUESTS ||--o{ RESERVATIONS : "rezervasyon yapar (booker)"
+    ROOMS ||--o{ RESERVATIONS : "ayrılır"
+    USERS ||--o{ RESERVATIONS : "oluşturur"
+    RESERVATIONS ||--o{ RESERVATION_GUESTS : "kişiler"
+    GUESTS ||--o{ RESERVATION_GUESTS : "konaklar"
+    RESERVATIONS ||--|{ RESERVATION_NIGHTS : "geceler ve fiyat"
+    SEASON_PRICES |o--o{ RESERVATION_NIGHTS : "fiyat kaynağı"
+    CALENDAR_DATES ||--o{ RESERVATION_NIGHTS : ""
+    ROOMS ||--o{ ROOM_NIGHT_LOCKS : "oda-gece kilidi"
+    RESERVATIONS ||--o{ ROOM_NIGHT_LOCKS : "tutar"
+    CALENDAR_DATES ||--o{ ROOM_NIGHT_LOCKS : ""
+    RESERVATIONS ||--o| STAYS : "gerçekleşir (check-in)"
+    STAFF ||--o{ STAYS : "check-in/out yapar"
+    STAYS ||--o{ STAY_SERVICES : "hizmet alır"
+    EXTRA_SERVICES ||--o{ STAY_SERVICES : "tanımlar"
+    STAYS ||--o{ STAY_ADJUSTMENTS : "geç çıkış ücreti"
+    RESERVATIONS ||--o{ PAYMENT_OPERATIONS : "ödeme işlemleri"
+    PAYMENT_OPERATIONS ||--|{ PAYMENTS : "ödeme satırları"
+    PAYMENT_METHODS ||--o{ PAYMENTS : "nakit / kart"
+    STAYS |o--o{ PAYMENTS : "konaklamaya bağlanır"
+    PAYMENTS |o--o{ PAYMENTS : "iade -> asıl ödeme"
+    ROOMS ||--o{ CLEANING_TASKS : "temizlenir"
+    STAFF |o--o{ CLEANING_TASKS : "kat görevlisi"
+    USERS |o--o{ AUDIT_LOGS : "işlemi yapan"
+    RESERVATIONS ||--o{ EMAIL_OUTBOX : "onay e-postası"
+
+    HOTELS {
+        int id PK
+        varchar code UK "IST, ANK, SIV, CNK"
+        nvarchar name
+        nvarchar city
+        time check_in_time "14:00"
+        time check_out_time "12:00"
+    }
+    AMENITIES {
+        int id PK
+        varchar code UK
+        nvarchar name
+    }
+    HOTEL_AMENITIES {
+        int hotel_id PK,FK
+        int amenity_id PK,FK
+    }
+    ROOM_TYPES {
+        int id PK
+        int hotel_id FK
+        varchar code "STANDARD, DELUXE, SUITE"
+        tinyint capacity "2, 3, 4"
+        decimal base_price
+    }
+    ROOMS {
+        int id PK
+        int room_type_id FK
+        varchar room_number
+        smallint floor_number
+        varchar status "AVAILABLE, OCCUPIED, CLEANING, MAINTENANCE"
+    }
+    SEASON_PRICES {
+        int id PK
+        int room_type_id FK
+        date start_date
+        date end_date "dahil değil"
+        decimal nightly_price
+    }
+    GUESTS {
+        int id PK
+        nvarchar first_name
+        nvarchar last_name
+        varchar document_type "NATIONAL_ID, PASSPORT"
+        nvarchar document_number
+        date birth_date
+        nvarchar phone
+        nvarchar email
+    }
+    STAFF {
+        int id PK
+        int hotel_id FK "MANAGER için NULL"
+        varchar job_title "RECEPTION, HOUSEKEEPING, MANAGER"
+        date hire_date
+    }
+    USERS {
+        int id PK
+        nvarchar email UK
+        varchar password_hash "BCrypt"
+        varchar role "GUEST, RECEPTION, ADMIN"
+        int guest_id FK
+        int staff_id FK
+    }
+    EXTRA_SERVICES {
+        int id PK
+        int hotel_id FK
+        varchar code
+        decimal unit_price
+    }
+    PAYMENT_METHODS {
+        int id PK
+        varchar code UK "CASH, CARD, BANK_TRANSFER"
+    }
+    CALENDAR_DATES {
+        date calendar_date PK "2025-2031"
+    }
+    RESERVATIONS {
+        int id PK
+        varchar reservation_code UK
+        int booker_guest_id FK
+        int room_id FK
+        date check_in_date
+        date check_out_date
+        tinyint party_size
+        varchar status "PENDING ... COMPLETED"
+        datetime2 hold_expires_at
+        int created_by_user_id FK
+        datetime2 created_at
+    }
+    RESERVATION_GUESTS {
+        int reservation_id PK,FK
+        int guest_id PK,FK
+        tinyint position
+    }
+    RESERVATION_NIGHTS {
+        int reservation_id PK,FK
+        date night_date PK,FK
+        decimal unit_price "anlaşılan fiyat"
+        int season_price_id FK
+    }
+    ROOM_NIGHT_LOCKS {
+        int room_id PK,FK
+        date night_date PK,FK
+        int reservation_id FK
+    }
+    STAYS {
+        int id PK
+        int reservation_id FK,UK
+        datetime2 actual_check_in_at
+        datetime2 actual_check_out_at
+        int check_in_staff_id FK
+        int check_out_staff_id FK
+    }
+    STAY_SERVICES {
+        int id PK
+        int stay_id FK
+        int extra_service_id FK
+        int quantity
+        decimal unit_price
+        datetime2 served_at
+        varchar status "ACTIVE, VOID"
+    }
+    STAY_ADJUSTMENTS {
+        int id PK
+        int stay_id FK
+        varchar code "LATE_CHECKOUT"
+        decimal amount
+    }
+    PAYMENT_OPERATIONS {
+        int id PK
+        int reservation_id FK
+        varchar operation_type "ROOM_PAYMENT, CHECKOUT, CANCELLATION"
+    }
+    PAYMENTS {
+        int id PK
+        int operation_id FK
+        int stay_id FK "ön ödemede NULL"
+        int payment_method_id FK
+        varchar entry_type "CHARGE, REFUND"
+        decimal amount
+        int original_payment_id FK
+        datetime2 created_at
+    }
+    CLEANING_TASKS {
+        int id PK
+        int room_id FK
+        int assigned_staff_id FK
+        varchar status "PENDING, IN_PROGRESS, DONE"
+        datetime2 completed_at
+    }
+    AUDIT_LOGS {
+        int id PK
+        varchar table_name
+        int record_id
+        varchar action "INSERT, UPDATE, DELETE"
+        nvarchar old_values "JSON"
+        nvarchar new_values "JSON"
+        int actor_user_id FK
+        datetime2 occurred_at
+    }
+    EMAIL_OUTBOX {
+        int id PK
+        int reservation_id FK
+        varchar event_type
+        varchar status "PENDING, SENT, FAILED"
+    }
