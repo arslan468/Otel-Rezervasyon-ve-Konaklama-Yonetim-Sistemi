@@ -1,52 +1,68 @@
+# application.yml — Spring Boot uygulamasının ana ayar dosyası.
+# NE YAPAR: Port, veritabanı bağlantısı, JSON/saat dilimi, e-posta ve uygulamaya özel ayarları tutar.
+# NEDEN ${DEGISKEN:varsayilan} biçimi: Gizli bilgiler (DB şifresi, mail şifresi) dosyaya YAZILMAZ;
+#   ortam değişkeninden okunur (.env.example'da listeli). Canlıda bu değerler Alp'in Mac'indeki
+#   Docker ortamına GitHub Actions secrets üzerinden verilecek. ":" sonrası yerel geliştirme varsayılanıdır.
+# BAĞLANTILAR: WebConfig (app.frontend-origin), HealthController (management/health),
+#   OpenApiConfig (springdoc), scripts/migrate.py (şemayı kuran araç; Hibernate kurmaz).
+
 server:
-  port: 8080
+  port: 8080                      # Backend'in dinlediği port; Cloudflare Tunnel bu porta yönlendirecek.
   error:
-    include-stacktrace: never
-    include-message: never
+    include-stacktrace: never     # Spring'in varsayılan hata sayfasında stacktrace gösterme (güvenlik).
+    include-message: never        # İstisna mesajını da gösterme; mesajları GlobalExceptionHandler yönetir.
 
 spring:
   application:
-    name: hotel-management
+    name: hotel-management        # Loglarda görünen uygulama adı.
   datasource:
+    # JDBC adresi: SQL Server, AnadoluHotels veritabanı (database/bootstrap.sql oluşturur).
+    # encrypt=true bağlantıyı şifreler; trustServerCertificate=true yerel/Docker'daki
+    # kendinden imzalı sertifikayı kabul eder.
     url: ${DB_URL:jdbc:sqlserver://localhost:1433;databaseName=AnadoluHotels;encrypt=true;trustServerCertificate=true}
+    # otel_app: bootstrap.sql'in oluşturduğu az yetkili uygulama kullanıcısı (sa DEĞİL).
+    # En az yetki ilkesi: uygulama tablo silemez/şema değiştiremez, sadece veri okur/yazar.
     username: ${DB_USER:otel_app}
-    password: ${DB_PASSWORD:}
+    password: ${DB_PASSWORD:}     # Varsayılanı boş; şifre yalnızca ortam değişkeninden gelir.
   jpa:
-    open-in-view: false
+    open-in-view: false           # DB bağlantısı HTTP yanıtı yazılırken açık kalmasın; sorgular servis katmanında biter.
     hibernate:
-      ddl-auto: validate
+      ddl-auto: validate          # Hibernate tablo OLUŞTURMAZ, sadece entity'lerin şemaya uyduğunu kontrol eder.
+                                  # Şemanın tek sahibi migration dosyalarıdır (V001, V002, ...).
     properties:
       hibernate:
         jdbc:
-          time_zone: UTC
+          time_zone: UTC          # DATETIME2 değerleri UTC olarak okunur/yazılır (ClockConfig ile uyumlu).
   jackson:
-    time-zone: UTC
+    time-zone: UTC                # JSON'daki tarih-saatler UTC; frontend kullanıcının saatine çevirir.
   mail:
+    # Rezervasyon onay e-postası (email_outbox tablosundaki kayıtlar) Gmail SMTP ile gönderilecek.
     username: ${MAIL_USERNAME:}
-    password: ${MAIL_PASSWORD:}
+    password: ${MAIL_PASSWORD:}   # Gmail "uygulama şifresi"; asla repoya yazılmaz.
     host: smtp.gmail.com
-    port: 587
+    port: 587                     # STARTTLS portu.
     properties:
       mail.smtp.auth: true
       mail.smtp.starttls.enable: true
+      # 5 sn zaman aşımları: SMTP yavaşsa gönderim işi takılıp kalmasın.
       mail.smtp.connectiontimeout: 5000
       mail.smtp.timeout: 5000
       mail.smtp.writetimeout: 5000
 
 app:
-  frontend-origin: ${FRONTEND_ORIGIN:http://localhost:5173}
-  upload-dir: ${UPLOAD_DIR:./runtime/uploads}
-  mail-enabled: ${MAIL_ENABLED:false}
+  frontend-origin: ${FRONTEND_ORIGIN:http://localhost:5173}   # CORS'ta izin verilen tek adres (WebConfig).
+  upload-dir: ${UPLOAD_DIR:./runtime/uploads}                  # Otel/oda fotoğraflarının kaydedileceği klasör.
+  mail-enabled: ${MAIL_ENABLED:false}                          # Yerelde/CI'da gerçek e-posta gitmesin diye varsayılan kapalı.
 
 management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health           # Actuator'dan sadece health açılır; env, beans gibi hassas uçlar kapalı.
   endpoint:
     health:
-      show-details: never
+      show-details: never         # Disk/DB ayrıntıları dışarı gösterilmez.
 
 springdoc:
   swagger-ui:
-    path: /swagger-ui.html
+    path: /swagger-ui.html        # Swagger arayüzünün adresi (SecurityConfig'te herkese açık).

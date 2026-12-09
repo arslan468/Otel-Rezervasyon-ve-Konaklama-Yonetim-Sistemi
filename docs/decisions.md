@@ -14,3 +14,6 @@
 | 2026-12-07 | Canlı ortam: backend + SQL Server Alp'in Mac'inde Docker, Cloudflare Tunnel ile `api.otel.<alan-adı>`; frontend Cloudflare Pages ile `otel.<alan-adı>`. Yedek: Azure SQL ücretsiz katman. | Ekip kararı. Cloudflare SQL Server barındırmaz. | Deploy |
 | 2026-12-07 | SQL testleri her PR'da GitHub Actions'ta SQL Server 2022 servis konteynerinde koşar. | Kişisel makineye bağımlı olmadan trigger/prosedürleri gerçek motorla doğrulamak. | CI, DB |
 | 2026-12-07 | Önceki çalışmalar (`backend/`, `database/`, eski README) `archive/eski-calismalar/` altına taşındı. | Yeni yapıyla karışmasın, geçmiş kaybolmasın. | Depo |
+| 2026-12-09 | Her kod dosyasında ayrıntılı Türkçe yorum zorunlu: ne yapar, neden böyle yazıldı, hangi tablo/trigger/endpoint/ekranla bağlantılı. | Hocanın sözlü soru-cevabına hazırlık; iki üye de her satırı açıklayabilmeli. | Tümü |
+| 2026-12-09 | Uygulanmış `V001__catalog.sql`'e yalnızca yorum eklendi, DDL değişmedi. | `migrate.py` checksum tutmuyor; yorum değişikliği mevcut veritabanlarını etkilemez. Şema değişikliği her zaman yeni migration ile yapılır. | DB |
+| 2026-12-09 | Katalog seed'i: 4 otel × 3 oda tipi × 20 oda, fiyat katsayıları İST 1.60 / ANK 1.20 / SİV 1.00 / ÇNK 0.90; yaz ×1.40, yılbaşı ×1.60. | Fiyat farkı ve sezon etkisi sunumda sorgularla gösterilebilsin. | DB, demo |
