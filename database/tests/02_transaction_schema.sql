@@ -119,11 +119,14 @@ BEGIN
     SET @res = SCOPE_IDENTITY();
     INSERT dbo.reservation_guests(reservation_id,guest_id,position) VALUES (@res,@g,1);
     INSERT dbo.reservation_nights(reservation_id,night_date,unit_price) VALUES (@res,'2026-12-10',1000),(@res,'2026-12-11',1000);
-    INSERT dbo.room_night_locks(room_id,night_date,reservation_id) VALUES (@room,'2026-12-10',@res),(@room,'2026-12-11',@res);
+    -- room_night_locks satırları ELLE yazılmaz: V003'teki tr_reservations_inventory trigger'ı
+    -- rezervasyon INSERT edildiği anda 10 ve 11 Aralık gecelerini otomatik kilitler.
 
-    -- Rezervasyon 2: aynı oda, çakışan tarih (çift satış denemesi için kilidi YOK)
+    -- Rezervasyon 2: aynı oda, ÇAKIŞMAYAN tarih (14 Aralık). V003'ten beri çakışan bir
+    -- rezervasyon zaten trigger'a takılır; burada çift satış denemesi "kilit tablosuna
+    -- elle ikinci kilit" olarak yapılır ve PK'nin tek başına da koruduğu gösterilir.
     INSERT dbo.reservations(reservation_code,booker_guest_id,room_id,check_in_date,check_out_date,party_size,hold_expires_at,created_by_user_id)
-        VALUES ('T-3',@g,@room,'2026-12-10','2026-12-11',1,DATEADD(minute,30,SYSUTCDATETIME()),@u);
+        VALUES ('T-3',@g,@room,'2026-12-14','2026-12-15',1,DATEADD(minute,30,SYSUTCDATETIME()),@u);
     SET @res2 = SCOPE_IDENTITY();
 
     -- Oda ödemesi, konaklama, hizmet, açık temizlik işi

@@ -45,3 +45,21 @@ Her gün iki commit'ten sonra güncellenir. "Nasıl anlatırım" kısmı sunum h
 - Uygulanmış V001'e neden dokunduk? Yalnızca yorum satırı eklendi, DDL aynı. `migrate.py` checksum tutmadığı için mevcut veritabanları etkilenmez (bkz. `docs/decisions.md`).
 
 **Sıradaki ilk komut (Gün 4):** `MSSQL_PASSWORD=... python3 scripts/migrate.py all`, ardından `database/migrations/V003__...` (çakışma ve audit trigger'ları).
+
+## Gün 4 — 9 Aralık 2026 (10 Aralık işi bir gün erken yapıldı)
+
+**Alp:** `V003__reservation_inventory.sql`: `tr_reservations_inventory`. Rezervasyonun her gecesi `room_night_locks`'a otomatik yazılır; aynı oda-gece başka rezervasyondaysa `THROW 51001 'Oda bu tarihlerde dolu'`. İptal, süre dolumu ve no-show kilitleri boşaltır; tarih veya oda değişince kilitler taşınır. Durum makinesi (51003) ve değiştirilemez alan / takvim dışı tarih kontrolü (51010). `tests/04_reservation_overlap.sql` 21 vakayı beklenen hata numarasıyla dener.
+
+**Efe:** `V004__audit_and_validation.sql`: `tr_reservations_audit` ve `tr_payments_audit` (IslemLog → `audit_logs`, JSON eski/yeni değer, `SESSION_CONTEXT` ile kullanıcı ve kaynak), `tr_payments_validate` (ödeme değiştirilemez, konaklama eşleşmesi, iade kuralları), `tr_rooms_validate` (otel içinde oda numarası tekrarı, rezervasyonlu odanın tipi), `tr_season_prices_validate` (aktif sezon çakışması). `tests/05_audit_and_validation.sql` 19 vaka.
+
+**Nasıl anlatırım:**
+- Trigger satır başına mı çalışır? Hayır, komut başına bir kez. Tek INSERT 10 satır eklerse `inserted` tablosunda 10 satır olur. Bu yüzden kodda `SELECT @id = id FROM inserted` yok; her adım JOIN ile kümeye uygulanır. Test 04 ve 05 çok satırlı INSERT'i ayrıca dener.
+- `inserted` ve `deleted` nedir? Trigger içinde görülen sanal tablolar: `inserted` komuttan sonraki, `deleted` komuttan önceki satırlar. INSERT'te yalnızca `inserted`, DELETE'te yalnızca `deleted`, UPDATE'te ikisi de dolu. Audit trigger'ı ikisini FULL OUTER JOIN ile birleştirip işlem türünü bulur.
+- Kontrol trigger'da varken PK neden hâlâ gerekli? İki oturum aynı anda "oda boş mu?" diye bakarsa ikisi de boş görebilir. Trigger kontrolü `UPDLOCK, HOLDLOCK` ile okuyarak bunu daraltır; yine de yarış olursa `room_night_locks` PK'si ikinci INSERT'i reddeder. 51001 okunur mesaj içindir, PK son güvencedir.
+- 10–13 Aralık rezervasyonu 13–15 Aralık rezervasyonuyla çakışır mı? Hayır. Aralık `[giriş, çıkış)`; 13 Aralık gecesi ilk rezervasyona ait değildir. Test 04 "komşu tarih" vakaları bunu kanıtlar.
+- Log neden trigger ile? SSMS'ten yapılan elle değişiklik de loglanır. Log aynı transaction'dadır; ROLLBACK olursa log da geri alınır (test 05 son vaka, `SAVE TRANSACTION`).
+- Trigger işlemi kimin yaptığını nereden biliyor? Backend her istekte `sp_set_session_context 'actor_user_id'` çağıracak; trigger `SESSION_CONTEXT` ile okur. Değer yoksa `source = 'DATABASE'`.
+- Otel içinde aynı oda numarası neden UNIQUE ile değil trigger ile engelleniyor? `rooms` tablosunda `hotel_id` yok (3NF: otel oda tipinden bulunur). UNIQUE kısıtı başka tablodaki sütunu kullanamaz.
+- Ödeme neden değiştirilemez? Muhasebe kuralı: yanlış tahsilat düzeltilmez, iade satırıyla dengelenir. Tek istisna ön ödemenin check-in'de konaklamaya bağlanmasıdır (`stay_id` NULL'dan doluya).
+
+**Sıradaki ilk komut (Gün 5):** `MSSQL_PASSWORD=... python3 scripts/migrate.py all`, ardından `V005__...` (boş oda arama, rezervasyon oluşturma, ödeme/iptal/süre dolumu prosedürleri).
