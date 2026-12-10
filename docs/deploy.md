@@ -1,0 +1,105 @@
+# Canlıya alma: Alp'in Mac'i + Docker + Cloudflare Tunnel
+
+Bu rehber, backend ile SQL Server'ı Alp'in Mac'inde Docker'da çalıştırıp `api.otel.<alan-adı>` adresiyle internete açmayı anlatıyor. Frontend Cloudflare Pages'te `otel.<alan-adı>` adresinde yayınlanacak (13. gün).
+
+```
+Tarayıcı ──HTTPS──> Cloudflare ──(Tunnel)──> cloudflared ──> backend:8080 ──> sqlserver:1433
+                                              (hepsi Alp'in Mac'inde, docker compose)
+```
+
+**Neden bu yapı?** Cloudflare SQL Server barındırmıyor (karar: 7 Aralık, `docs/decisions.md`). Tunnel, Mac'ten Cloudflare'e dışarı doğru bir bağlantı açtığı için modemde port açmak, sabit IP almak ya da SSL sertifikası kurmak gerekmiyor. Veritabanı portu yalnızca Mac'in kendisine açık (`127.0.0.1:1433`), yani dışarıdan erişilemiyor.
+
+## Gerekenler
+
+- Docker Desktop (Mac, Apple Silicon)
+- Cloudflare hesabı ve alan adı (alan adının DNS'i Cloudflare'de olmalı)
+- Python 3 (Mac'te hazır gelir): `scripts/migrate.py` için
+- Depo klonu: `git clone https://github.com/arslan468/Otel-Rezervasyon-ve-Konaklama-Yonetim-Sistemi.git`
+
+## 1. Docker Desktop ayarı (Apple Silicon)
+
+SQL Server'ın ARM imajı yok; `docker-compose.yml` bu yüzden `platform: linux/amd64` kullanıyor. Docker Desktop > Settings > General > **"Use Rosetta for x86_64/amd64 emulation on Apple Silicon"** açık olmalı. Bellek en az 4 GB olmalı (Settings > Resources).
+
+Kontrol: `docker run --rm --platform linux/amd64 mcr.microsoft.com/mssql/server:2022-latest /opt/mssql/bin/sqlservr --version`
+
+Çalışmazsa yedek plan Azure SQL ücretsiz katmanı (karar kaydında). O durumda sadece `DB_URL` değişir.
+
+## 2. `.env` dosyası
+
+Depo kökünde `.env.example`'ı `.env` olarak kopyalayın ve doldurun. `.env` Git'e girmez.
+
+```
+cp .env.example .env
+```
+
+| Değişken | Ne | Nereden |
+| --- | --- | --- |
+| `MSSQL_SA_PASSWORD` | SQL Server yönetici şifresi | Kendiniz üretin (büyük/küçük harf, rakam, sembol) |
+| `DB_PASSWORD` | `otel_app` kullanıcısının şifresi | Kendiniz üretin, 4. adımda kullanılır |
+| `JWT_SECRET_BASE64` | JWT imza anahtarı (9. gün) | `openssl rand -base64 32` |
+| `FRONTEND_ORIGIN` | CORS'a izin verilen adres | `https://otel.<alan-adı>` |
+| `CLOUDFLARE_TUNNEL_TOKEN` | Tunnel token'ı | 5. adım |
+
+Bu değerleri sohbete, commit'e veya ekran görüntüsüne koymayın. Otomatik deploy (12. gün) için aynı değerler GitHub > Settings > Secrets and variables > Actions altına eklenecek.
+
+## 3. Veritabanını başlat ve şemayı kur
+
+```
+docker compose up -d sqlserver
+docker compose ps            # otel-sql "healthy" olana kadar bekleyin (~30 sn)
+
+export MSSQL_PASSWORD="<.env'deki MSSQL_SA_PASSWORD>"
+export SQLCMD="docker exec -i -e SQLCMDPASSWORD otel-sql /opt/mssql-tools18/bin/sqlcmd"
+python3 scripts/migrate.py all     # bootstrap + migration'lar + seed (katalog + demo veri) + testler
+```
+
+`SQLCMD` değişkeni, Mac'e ayrıca sqlcmd kurmadan konteynerin içindeki sqlcmd'yi kullanır; CI da aynı yöntemi kullanıyor (`.github/workflows/ci.yml`).
+
+## 4. Uygulama kullanıcısı (`otel_app`)
+
+Backend `sa` ile değil, sadece veri okuyup yazabilen ve prosedür çalıştırabilen bir kullanıcıyla bağlanır (en az yetki ilkesi). Bir kez çalıştırın (`<DB_PASSWORD>` yerine `.env`'deki değer):
+
+```
+docker exec -it -e SQLCMDPASSWORD="$MSSQL_PASSWORD" otel-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -d AnadoluHotels -Q "
+CREATE LOGIN otel_app WITH PASSWORD = '<DB_PASSWORD>', CHECK_POLICY = ON;
+CREATE USER otel_app FOR LOGIN otel_app;
+ALTER ROLE db_datareader ADD MEMBER otel_app;
+ALTER ROLE db_datawriter ADD MEMBER otel_app;
+GRANT EXECUTE TO otel_app;"
+```
+
+Bu adım 12. günde betiğe taşınacak.
+
+## 5. Cloudflare Tunnel
+
+1. Cloudflare panelinde **Zero Trust > Networks > Tunnels > Create a tunnel > Cloudflared** seçin, ad: `otel-mac`.
+2. Kurulum ekranındaki token'ı (`eyJ...` ile başlayan uzun metin) `.env` içindeki `CLOUDFLARE_TUNNEL_TOKEN`'a yapıştırın. Kurulum komutunu çalıştırmayın; cloudflared zaten compose'da.
+3. **Public Hostname** ekleyin: Subdomain `api.otel`, Domain `<alan-adı>`, Service `HTTP` → `backend:8080`.
+   `backend`, compose ağındaki servis adıdır; cloudflared aynı ağda olduğu için bu adla ulaşır.
+
+## 6. Her şeyi başlat
+
+```
+docker compose --profile tunnel up -d --build
+docker compose ps
+curl http://localhost:8080/api/v1/health                 # {"status":"UP"}
+curl https://api.otel.<alan-adı>/api/v1/health           # aynı yanıt, internetten
+```
+
+## Günlük işletim
+
+| İş | Komut |
+| --- | --- |
+| Loglar | `docker compose logs -f backend` |
+| Yeni kodu yayınla | `git pull && docker compose --profile tunnel up -d --build backend` |
+| Yeni migration | `python3 scripts/migrate.py migrate` (3. adımdaki `export`'larla) |
+| Durdur | `docker compose --profile tunnel down` (veri `mssql-data` volume'unda kalır) |
+| Yedek | `docker exec otel-sql /opt/mssql-tools18/bin/sqlcmd ... -Q "BACKUP DATABASE ..."` (17. gün) |
+
+`docker compose down -v` volume'ları da siler ve **tüm veriyi yok eder**; kullanmayın.
+
+## Sunum günü kontrol listesi
+
+- Mac uyku modunda olmamalı (Ayarlar > Pil > "Ekran kapalıyken otomatik uykuyu engelle") ve şarja takılı olmalı.
+- `https://api.otel.<alan-adı>/api/v1/health` yanıt veriyor mu?
+- Cloudflare panelinde tunnel "Healthy" mi?

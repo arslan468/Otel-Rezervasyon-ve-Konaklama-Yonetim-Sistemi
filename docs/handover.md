@@ -84,3 +84,21 @@ Her gün iki commit'ten sonra güncellenir. "Nasıl anlatırım" kısmı sunum h
 **Henüz yok:** konaklayan kişi listesi (`usp_set_reservation_guests`) 11. günde API ile birlikte; ödeme şu an kişi listesini şart koşmuyor.
 
 **Sıradaki ilk komut (Gün 6):** `MSSQL_PASSWORD=... python3 scripts/migrate.py all`, ardından örnek veri üreticisi (Alp) ve Mac'te docker-compose + Cloudflare Tunnel (Efe).
+
+## Gün 6 — 10 Aralık 2026 (11 Aralık işi bir gün erken yapıldı)
+
+**Alp:** `seed/002_demo_data.sql`: 4 otel için 200 misafir ve 800 rezervasyon (otel başına 200), bugünden ~60 gün öncesinden ~40 gün sonrasına; 7 durumun hepsi, ödemeler, %50 iadeli iptaller, konaklamalar, ek hizmetler, check-out ödemeleri. `tests/08_demo_data_integrity.sql` tablolar arası tutarlılığı kontrol eder.
+
+**Efe:** `backend/Dockerfile` (iki aşamalı derleme, root olmayan kullanıcı), `docker-compose.yml` (SQL Server 2022 + backend + cloudflared), `.env.example`'a compose değişkenleri, `docs/deploy.md` (Mac'te adım adım kurulum). CI'a "Docker imajı ve compose doğrulama" işi eklendi.
+
+**Nasıl anlatırım:**
+- Demo verisi neden RAND() ile değil? Formülle (`oda id`, sıra `k` ve `%`) üretiliyor: her kurulumda aynı dağılım çıkar, hata tekrar üretilebilir. Tarihler bugüne göreli, böylece demo hangi gün yapılırsa yapılsın geçmiş ve gelecek dolu.
+- Aynı odada çakışma nasıl önlendi? Her odanın rezervasyonları sırayla diziliyor; sonraki giriş, öncekilerin (gece + boşluk) kümülatif toplamı kadar ileride (`SUM() OVER (PARTITION BY room_id ORDER BY k)`, window function). Boşluk en az 4 gün olduğu için çakışma olamaz; olsa V003 trigger'ı zaten reddederdi.
+- Demo veri kurallardan kaçıyor mu? Hayır. Trigger'lar açık: her rezervasyon PENDING doğuyor ve durum makinesiyle ilerliyor, kilitler trigger'dan geliyor, iade kuralını V004 denetliyor. Audit kaynağı `SEED`.
+- Docker'da neden iki aşamalı imaj? Derleme aşamasında JDK ve Maven var; son imajda sadece JRE ve jar. İmaj küçük, içinde derleyici ve kaynak kod yok.
+- Veritabanı internete açık mı? Hayır. Port `127.0.0.1:1433`'e bağlı; dışarıdan yalnızca Cloudflare Tunnel üzerinden backend API'ye ulaşılıyor. Backend de `sa` ile değil, az yetkili `otel_app` ile bağlanıyor.
+- Cloudflare Tunnel nasıl çalışıyor? Mac'teki cloudflared, Cloudflare'e dışarı doğru kalıcı bir bağlantı açıyor; `api.otel.<alan-adı>`'na gelen istek bu bağlantıdan `backend:8080`'e iletiliyor. Port açmak, sabit IP veya sertifika gerekmiyor; HTTPS'i Cloudflare sağlıyor.
+
+**Bekleyen (kullanıcıyla):** Alan adı, Cloudflare hesabı ve Mac'te Docker Desktop + Rosetta kurulumu; ardından `docs/deploy.md` adımları. 7. gündeki check-in/out trigger'ları gelince demo verisinin konaklama ve oda durumu kısmı onlara göre güncellenecek.
+
+**Sıradaki ilk komut (Gün 7):** `MSSQL_PASSWORD=... python3 scripts/migrate.py all`, ardından check-in / check-out ve oda durumu trigger'ı.

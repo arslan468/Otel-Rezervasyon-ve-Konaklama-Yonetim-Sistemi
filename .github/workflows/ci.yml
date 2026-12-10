@@ -89,3 +89,20 @@ jobs:
         run: python3 scripts/migrate.py seed
       - name: SQL testleri
         run: python3 scripts/migrate.py test
+
+  # ---------------------------------------------------------------------------
+  # 3) Docker: canlı ortamda kullanılacak backend imajı derlenebiliyor mu ve
+  #    docker-compose.yml geçerli mi? (6. gün eklendi)
+  #    NEDEN CI'da? Mac'te deploy sırasında "imaj derlenmiyor" sürprizi yaşamamak için;
+  #    Dockerfile veya compose bozulursa PR kırmızı olur.
+  # ---------------------------------------------------------------------------
+  docker:
+    name: Docker imajı ve compose doğrulama
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: docker-compose.yml sözdizimi
+        # Zorunlu değişkenlere sahte değer verilir; sadece dosyanın geçerliliği kontrol edilir.
+        run: MSSQL_SA_PASSWORD=dummy DB_PASSWORD=dummy docker compose --profile tunnel config -q
+      - name: Backend imajını derle
+        run: docker build -t otel-backend:ci backend

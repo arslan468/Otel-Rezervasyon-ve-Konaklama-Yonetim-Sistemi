@@ -1,0 +1,8 @@
+# Docker derlemesine GÖNDERİLMEYECEK dosyalar.
+# NEDEN: "docker build" klasörün tamamını Docker'a yollar (build context). Yerel derleme çıktısı
+# (target/) ve IDE dosyaları hem gereksiz yere büyük hem de imaja yanlışlıkla girebilir.
+target/
+.idea/
+*.iml
+.vscode/
+*.log
