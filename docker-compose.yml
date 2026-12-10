@@ -1,0 +1,83 @@
+# =============================================================================
+# docker-compose.yml — Canlı ortam (Alp'in Mac'i) ve yerel geliştirme
+# =============================================================================
+# NE YAPAR: Tek komutla (docker compose up -d) üç servisi birlikte çalıştırır:
+#   sqlserver   : SQL Server 2022 (veritabanı)
+#   backend     : Spring Boot API (backend/Dockerfile'dan derlenir)
+#   cloudflared : Cloudflare Tunnel; backend'i internete api.otel.<alan-adı> adresiyle açar
+# NEDEN CLOUDFLARE TUNNEL? Mac'te modem port yönlendirmesi, sabit IP veya SSL sertifikası
+#   gerekmez. cloudflared Mac'ten Cloudflare'e DIŞARI doğru bağlantı açar; gelen istekler bu
+#   bağlantıdan backend'e iletilir. HTTPS'i Cloudflare sağlar.
+# GİZLİ BİLGİLER: Şifreler ve tunnel token bu dosyada YOK; aynı klasördeki .env dosyasından
+#   (${DEGISKEN}) okunur. .env Git'e girmez (.gitignore). Örnek: .env.example. Ayrıntı: docs/deploy.md
+# BAĞLANTILAR: backend/Dockerfile, scripts/migrate.py (şemayı kurar), docs/deploy.md.
+# =============================================================================
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest   # CI ile aynı imaj
+    # Apple Silicon (M serisi) Mac: SQL Server'ın ARM imajı yok. amd64 imajı Docker Desktop'taki
+    # "Use Rosetta for x86_64/amd64 emulation" ayarıyla çalışır (docs/deploy.md adım 1).
+    platform: linux/amd64
+    container_name: otel-sql
+    environment:
+      ACCEPT_EULA: "Y"                              # Microsoft lisansını kabul (zorunlu)
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?MSSQL_SA_PASSWORD .env dosyasında tanımlı olmalı}
+      MSSQL_COLLATION: Turkish_CI_AS                 # bootstrap.sql ve CI ile aynı karşılaştırma kuralı
+      MSSQL_PID: Developer                           # ücretsiz geliştirici sürümü (ders projesi)
+    ports:
+      # 127.0.0.1: port sadece Mac'in kendisine açılır; ağdaki başka cihazlar veritabanına bağlanamaz.
+      # Dışarıdan erişim YALNIZCA backend API üzerinden (Tunnel) olur.
+      - "127.0.0.1:1433:1433"
+    volumes:
+      - mssql-data:/var/opt/mssql                    # veri konteyner silinse de kalsın (adlandırılmış volume)
+    healthcheck:
+      # Sağlık kontrolü: "SELECT 1" çalışıyorsa veritabanı hazırdır; backend bunu bekler.
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped                          # Mac yeniden başlayınca kendiliğinden kalksın
+
+  backend:
+    build: ./backend                                 # backend/Dockerfile
+    container_name: otel-backend
+    depends_on:
+      sqlserver:
+        condition: service_healthy                   # veritabanı hazır olmadan başlama
+    environment:
+      # Konteynerler arası ağda veritabanı "sqlserver" adıyla bulunur (localhost DEĞİL).
+      DB_URL: jdbc:sqlserver://sqlserver:1433;databaseName=AnadoluHotels;encrypt=true;trustServerCertificate=true
+      DB_USER: ${DB_USER:-otel_app}                  # az yetkili uygulama kullanıcısı (docs/deploy.md adım 4)
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD .env dosyasında tanımlı olmalı}
+      JWT_SECRET_BASE64: ${JWT_SECRET_BASE64:-}      # 9. günde zorunlu olacak
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:5173}   # canlıda https://otel.<alan-adı>
+      MAIL_ENABLED: ${MAIL_ENABLED:-false}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      UPLOAD_DIR: /app/runtime/uploads
+    ports:
+      - "127.0.0.1:8080:8080"                        # yerel deneme için (http://localhost:8080/api/v1/health)
+    volumes:
+      - uploads:/app/runtime/uploads                 # yüklenen otel/oda fotoğrafları kalıcı olsun
+    restart: unless-stopped
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: otel-tunnel
+    # "Uzaktan yönetilen" tunnel: yönlendirme kuralı (api.otel.<alan-adı> -> http://backend:8080)
+    # Cloudflare panelinde tanımlanır; burada sadece token ile bağlanılır.
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}     # boşsa cloudflared başlamaz; sadece --profile tunnel ile gerekir
+    depends_on:
+      - backend
+    restart: unless-stopped
+    # profiles: bu servis sadece "--profile tunnel" ile çalışır. Yerel geliştirmede token
+    # olmadan "docker compose up" denince tunnel'a gerek kalmaz.
+    profiles: ["tunnel"]
+
+volumes:
+  mssql-data:
+  uploads:
