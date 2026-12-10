@@ -63,3 +63,24 @@ Her gün iki commit'ten sonra güncellenir. "Nasıl anlatırım" kısmı sunum h
 - Ödeme neden değiştirilemez? Muhasebe kuralı: yanlış tahsilat düzeltilmez, iade satırıyla dengelenir. Tek istisna ön ödemenin check-in'de konaklamaya bağlanmasıdır (`stay_id` NULL'dan doluya).
 
 **Sıradaki ilk komut (Gün 5):** `MSSQL_PASSWORD=... python3 scripts/migrate.py all`, ardından `V005__...` (boş oda arama, rezervasyon oluşturma, ödeme/iptal/süre dolumu prosedürleri).
+
+## Gün 5 — 10 Aralık 2026
+
+**Alp:** `V005__availability_and_hold.sql`: `usp_find_available_rooms` (boş oda arama ve toplam tutar), `usp_create_reservation_hold` (en küçük numaralı boş oda, 30 dakikalık PENDING, gece fiyatı snapshot'ı), yardımcılar `fn_night_prices`, `fn_actor_can_act`, `fn_istanbul_now` ve `seq_reservation_code`. `tests/06_availability_and_pricing.sql` 17 vaka.
+
+**Efe:** `V006__payment_cancel_expire.sql`: `usp_pay_reservation` (tek/bölünmüş demo ödeme, CONFIRMED, e-posta kuyruğu), `usp_cancel_reservation` (%50 / %0 iade, orantılı dağıtım), `usp_expire_reservations`, `usp_mark_no_show`. `tests/07_payment_cancel_expire.sql` 23 vaka.
+
+**Nasıl anlatırım:**
+- Rezervasyon oluşturma neden tek transaction? Rezervasyon satırı, oda-gece kilitleri (trigger) ve gece fiyatları birlikte yazılmalı. Biri hata verirse `XACT_ABORT ON` + `CATCH`'teki `ROLLBACK` hepsini geri alır; kilidi olup fiyatı olmayan yarım rezervasyon kalmaz.
+- `sp_getapplock` ne işe yarıyor? Satır değil, adını bizim verdiğimiz mantıksal bir kaynağı kilitler (`inventory:roomtype:5`). Aynı oda tipine aynı anda iki rezervasyon isteği gelirse ikincisi birincinin bitmesini bekler; son odayı iki kişi birden alamaz. Yine de son güvence V003'teki PK'dir.
+- Fiyat nasıl hesaplanıyor? Her gece için o geceyi kapsayan aktif sezon varsa sezon fiyatı, yoksa temel fiyat (`fn_night_prices`). Aralıklar `[başlangıç, bitiş)`. Bulunan fiyat `reservation_nights`'a yazılır; yönetici sonradan fiyatı değiştirse de rezervasyonun tutarı değişmez (test 06 "snapshot").
+- Neden inline tablo fonksiyonu (TVF)? Arama ve rezervasyon aynı formülü kullansın; inline TVF sorguya gömülerek optimize edilir, scalar fonksiyon gibi satır satır çalışmaz.
+- Süresi dolmuş blokaj ne zaman temizlenir? Üç yerde: dakikalık iş (`usp_expire_reservations`), yeni rezervasyonun başında (aynı oda tipi için) ve aramada (süresi dolmuş PENDING engel sayılmaz). Uygulama kapalıyken bile arama doğru sonuç verir.
+- Aynı ödeme iki kez gelirse? İkinci çağrı CONFIRMED + mevcut ROOM_PAYMENT işlemini görür ve yeni tahsilat yapmadan sonucu döndürür. Arka planda `UNIQUE(reservation_id, operation_type)` ikinci işlemi zaten engeller.
+- İade nasıl dağıtılıyor? 1200 + 800 ödenmişse 1000 iade 600 + 400 olarak, her biri kendi asıl ödemesine bağlı yazılır. Yuvarlamadan kalan kuruş son satıra eklenir; toplam her zaman tam tutar (test 07 "kuruş farkı").
+- E-posta neden hemen gönderilmiyor? Outbox deseni: kuyruğa yazmak onay transaction'ının parçası; SMTP çökse bile ödeme geri alınmaz, iş daha sonra tekrar dener.
+- Saat dilimi? Olay zamanları UTC. "Bugün" ve 14.00 giriş saati İstanbul'a göre; Türkiye 2016'dan beri sabit UTC+3 olduğu için `DATEADD(hour, 3, ...)` yeterli.
+
+**Henüz yok:** konaklayan kişi listesi (`usp_set_reservation_guests`) 11. günde API ile birlikte; ödeme şu an kişi listesini şart koşmuyor.
+
+**Sıradaki ilk komut (Gün 6):** `MSSQL_PASSWORD=... python3 scripts/migrate.py all`, ardından örnek veri üreticisi (Alp) ve Mac'te docker-compose + Cloudflare Tunnel (Efe).
