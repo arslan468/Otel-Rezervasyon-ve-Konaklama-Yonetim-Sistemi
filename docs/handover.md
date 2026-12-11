@@ -102,3 +102,20 @@ Her gün iki commit'ten sonra güncellenir. "Nasıl anlatırım" kısmı sunum h
 **Bekleyen (kullanıcıyla):** Alan adı, Cloudflare hesabı ve Mac'te Docker Desktop + Rosetta kurulumu; ardından `docs/deploy.md` adımları. 7. gündeki check-in/out trigger'ları gelince demo verisinin konaklama ve oda durumu kısmı onlara göre güncellenecek.
 
 **Sıradaki ilk komut (Gün 7):** `MSSQL_PASSWORD=... python3 scripts/migrate.py all`, ardından check-in / check-out ve oda durumu trigger'ı.
+
+## Gün 7 — 11 Aralık 2026 (12 Aralık işi bir gün erken yapıldı)
+
+**Alp:** `V007__check_in_and_services.sql`: `tr_stays_room_status` (check-in → oda OCCUPIED, check-out → oda CLEANING + PENDING temizlik işi; dolu/temizlikteki odaya giriş ve yapılmış check-out'u geri almak engelli), `usp_check_in`, `usp_add_stay_service`, `usp_void_stay_service`. Test: `tests/09_check_in_and_services.sql` (19 vaka).
+
+**Efe:** `V008__check_out.sql`: `fn_stay_bill` (hesap), `usp_calculate_stay_total`, `usp_check_out` (tek TRANSACTION), `tr_cleaning_tasks_room_status` (temizlik DONE → oda AVAILABLE). Test: `tests/10_check_out_and_rollback.sql` (17 vaka + rollback kanıtı). Demo verisinin konaklama bölümü yeni trigger'lara göre tur tur yeniden yazıldı; `tests/08`'e temizlik ve oda durumu kontrolleri eklendi.
+
+**Nasıl anlatırım:**
+- Oda durumunu kim değiştiriyor? Uygulama değil, trigger'lar. Konaklama satırı eklenince oda OCCUPIED, çıkış zamanı yazılınca CLEANING ve otomatik temizlik işi, temizlik DONE olunca AVAILABLE. Kural veritabanında olduğu için SSMS'ten elle yapılan check-out da aynı sonucu verir.
+- Check-out neden tek TRANSACTION? Geç çıkış ücreti, ödeme satırları, çıkış zamanı, temizlik işi ve COMPLETED durumu birlikte doğru olmalı. Biri olmazsa hepsi geri alınır (`SET XACT_ABORT ON` + `BEGIN TRY ... CATCH ROLLBACK`).
+- Bunu nasıl kanıtladınız? `tests/10`'un B bölümü gerçek bir konaklama kurar, temizlik işi açılırken her zaman hata veren geçici bir trigger ekler ve check-out'u çağırır. Hata 50999 gelir ve ödeme sayısı/toplamı, geç çıkış satırı, rezervasyon ve oda durumu önce ve sonra birebir aynıdır. CI günlüğünde "10 rollback kanıtı: önce [...] sonra [...]" satırı görünür.
+- Hesap formülü: oda (gece fiyatı snapshot'larının toplamı) + aktif hizmetler (adet x birim fiyat, VOID hariç) + ek ücretler − (tahsilatlar − iadeler). Her toplam ayrı `CROSS APPLY`'da; tek JOIN satırları çoğaltıp toplamı şişirirdi.
+- Ödeme tutarını kim belirliyor? Sunucu. İstemcinin gönderdiği parçaların toplamı bakiyeye tam eşit değilse 51004.
+- Geç çıkış: son gecenin anlaşılan fiyatı x 2, bir kez. Aynı gün odaya girecek onaylı ya da süresi dolmamış blokajlı misafir varsa 51001.
+- Erken çıkış: iade yok; ama bugünden sonraki gecelerin kilitleri silinir, oda o tarihlere yeniden satılabilir. Gece fiyatları geçmiş kayıt olarak kalır.
+
+**Sıradaki ilk komut (Gün 8):** `MSSQL_PASSWORD=... python3 scripts/migrate.py all`, ardından raporlama view'ları (Alp) ve indeksler + ölçüm (Efe).

@@ -9,8 +9,8 @@
         ~40 gün sonrasına yayılmış, aynı odada asla çakışmayan tarihlerle
       - her rezervasyonun gece fiyatları (fn_night_prices ile, sezonlar dahil)
       - durumlar: COMPLETED, CHECKED_IN, CONFIRMED, PENDING, CANCELLED, EXPIRED, NO_SHOW
-      - ödemeler (nakit / kart / havale), iptallerde %50 iade, konaklamalar, ek hizmetler
-        ve check-out ödemeleri
+      - ödemeler (nakit / kart / havale), iptallerde %50 iade, konaklamalar, ek hizmetler,
+        check-out ödemeleri ve tamamlanmış temizlik işleri (7. gün)
     Sunumda "boş liste" yerine dolu ekranlar, raporlar (8. gün) ve indeks ölçümleri için veri.
   NEDEN RASTGELE DEĞİL, FORMÜLLE?
     RAND() her çalıştırmada farklı veri üretirdi; hata ayıklamak ve testleri tekrarlamak
@@ -30,7 +30,8 @@
   BAĞLANTILAR
     - Önkoşul: seed/001_catalog.sql (oteller, odalar, fiyatlar, personel, ödeme yöntemleri).
     - Test: database/tests/08_demo_data_integrity.sql (bütünlük kontrolleri).
-    - 7. gün: check-in/out trigger'ları geldiğinde konaklama kısmı onlara göre güncellenecek.
+    - 7. gün: konaklama bölümü V007/V008 trigger'larına göre tur tur yazıldı; oda durumları
+      (OCCUPIED / CLEANING / AVAILABLE) ve temizlik işleri trigger'lardan gelir.
 ================================================================================
 */
 SET NOCOUNT ON;
@@ -250,58 +251,106 @@ FROM dbo.reservations AS r JOIN #plan AS p ON p.res_id = r.id
 WHERE p.target = 'NO_SHOW';
 
 -- -----------------------------------------------------------------------------
--- 7) Konaklamalar (check-in): giriş günü 14.00 İstanbul (= 11.00 UTC), otelin ilk resepsiyonisti.
+-- 7) Konaklamalar, check-out ve temizlik — TUR TUR (k = 0..9), kronolojik sırayla.
+--    NEDEN TUR TUR? 7. günden beri oda durumunu tr_stays_room_status (V007) ve
+--    tr_cleaning_tasks_room_status (V008) trigger'ları yönetiyor:
+--      - check-in (stays INSERT) yalnızca AVAILABLE odaya yapılabilir -> oda OCCUPIED,
+--      - check-out (actual_check_out_at dolar) -> oda CLEANING + PENDING temizlik işi,
+--      - temizlik DONE -> oda tekrar AVAILABLE.
+--    Aynı odanın 10 konaklamasını tek INSERT'le yazsaydık ikinci konaklama "oda dolu" (51003)
+--    hatası alırdı. Bu yüzden her turda her odanın EN FAZLA bir konaklaması işlenir: giriş ->
+--    hizmetler -> (COMPLETED ise) çıkış -> temizlik bitti. Bir sonraki tura oda yine AVAILABLE
+--    girer. Böylece demo verisi de gerçek hayattaki sırayla, trigger'lar AÇIKKEN kurulur ve oda
+--    durumları elle değil trigger'larla oluşur (6. gündeki elle "OCCUPIED" satırı kaldırıldı).
 -- -----------------------------------------------------------------------------
+-- Her otelin işi yapan personeli: ilk resepsiyonist (giriş/çıkış) ve ilk kat görevlisi (temizlik).
 CREATE TABLE #reception (hotel_id int PRIMARY KEY, staff_id int);
 INSERT INTO #reception (hotel_id, staff_id)
-SELECT hotel_id, MIN(id) FROM dbo.staff WHERE job_title = 'RECEPTION' GROUP BY hotel_id;
+SELECT hotel_id, MIN(id) FROM dbo.staff WHERE job_title = 'RECEPTION' AND is_active = 1 GROUP BY hotel_id;
 
-INSERT INTO dbo.stays (reservation_id, actual_check_in_at, check_in_staff_id, created_at)
-SELECT p.res_id, DATEADD(hour, 11, CAST(p.check_in AS datetime2(3))), rc.staff_id,
-       DATEADD(hour, 11, CAST(p.check_in AS datetime2(3)))
-FROM #plan AS p JOIN #reception AS rc ON rc.hotel_id = p.hotel_id
-WHERE p.target IN ('CHECKED_IN', 'COMPLETED');
+CREATE TABLE #housekeeping (hotel_id int PRIMARY KEY, staff_id int);
+INSERT INTO #housekeeping (hotel_id, staff_id)
+SELECT hotel_id, MIN(id) FROM dbo.staff WHERE job_title = 'HOUSEKEEPING' AND is_active = 1 GROUP BY hotel_id;
 
--- Ön ödeme check-in'de konaklamaya bağlanır (V004: stay_id yalnızca NULL'dan dolar).
-UPDATE pay SET stay_id = s.id
-FROM dbo.payments AS pay
-JOIN dbo.payment_operations AS po ON po.id = pay.operation_id AND po.operation_type = 'ROOM_PAYMENT'
-JOIN dbo.stays AS s ON s.reservation_id = po.reservation_id
-WHERE pay.stay_id IS NULL;
+DECLARE @k int = 0;
+WHILE @k <= 9
+BEGIN
+    -- 7a) Check-in: giriş günü 14.00 İstanbul (= 11.00 UTC). Trigger odayı OCCUPIED yapar.
+    INSERT INTO dbo.stays (reservation_id, actual_check_in_at, check_in_staff_id, created_at)
+    SELECT p.res_id, DATEADD(hour, 11, CAST(p.check_in AS datetime2(3))), rc.staff_id,
+           DATEADD(hour, 11, CAST(p.check_in AS datetime2(3)))
+    FROM #plan AS p JOIN #reception AS rc ON rc.hotel_id = p.hotel_id
+    WHERE p.k = @k AND p.target IN ('CHECKED_IN', 'COMPLETED');
 
+    -- 7b) Ön ödeme check-in'de konaklamaya bağlanır (usp_check_in ile aynı adım;
+    --     V004 tr_payments_validate: stay_id yalnızca NULL'dan bir değere geçebilir).
+    UPDATE pay SET stay_id = s.id
+    FROM dbo.payments AS pay
+    JOIN dbo.payment_operations AS po ON po.id = pay.operation_id AND po.operation_type = 'ROOM_PAYMENT'
+    JOIN dbo.stays AS s ON s.reservation_id = po.reservation_id
+    JOIN #plan AS p ON p.res_id = s.reservation_id AND p.k = @k
+    WHERE pay.stay_id IS NULL;
+
+    -- 7c) Ek hizmetler: konaklamaların yarısında kahvaltı (kişi x gece), beşte birinde spa.
+    --     Birim fiyat o anki katalog fiyatından kopyalanır (usp_add_stay_service ile aynı kural).
+    INSERT INTO dbo.stay_services (stay_id, extra_service_id, quantity, unit_price, served_at, added_by_staff_id)
+    SELECT s.id, es.id, p.party * DATEDIFF(day, p.check_in, p.check_out), es.unit_price,
+           DATEADD(hour, 6, s.actual_check_in_at), rc.staff_id
+    FROM dbo.stays AS s
+    JOIN #plan AS p ON p.res_id = s.reservation_id AND p.k = @k
+    JOIN #reception AS rc ON rc.hotel_id = p.hotel_id
+    JOIN dbo.extra_services AS es ON es.hotel_id = p.hotel_id AND es.code = 'BREAKFAST'
+    WHERE p.res_id % 2 = 0
+    UNION ALL
+    SELECT s.id, es.id, 1, es.unit_price, DATEADD(hour, 8, s.actual_check_in_at), rc.staff_id
+    FROM dbo.stays AS s
+    JOIN #plan AS p ON p.res_id = s.reservation_id AND p.k = @k
+    JOIN #reception AS rc ON rc.hotel_id = p.hotel_id
+    JOIN dbo.extra_services AS es ON es.hotel_id = p.hotel_id AND es.code = 'SPA'
+    WHERE p.res_id % 5 = 0;
+
+    -- 7d) Check-out (yalnızca COMPLETED): çıkış günü 12.00 İstanbul (= 09.00 UTC).
+    --     Trigger odayı CLEANING yapar ve created_at = çıkış zamanı olan PENDING temizlik işi açar.
+    UPDATE s SET actual_check_out_at = DATEADD(hour, 9, CAST(p.check_out AS datetime2(3))),
+                 check_out_staff_id = rc.staff_id
+    FROM dbo.stays AS s
+    JOIN #plan AS p ON p.res_id = s.reservation_id AND p.k = @k
+    JOIN #reception AS rc ON rc.hotel_id = p.hotel_id
+    WHERE p.target = 'COMPLETED';
+
+    -- 7e) Temizlik: kat görevlisi çıkıştan 1 saat sonra başlar, 2 saat sonra bitirir.
+    --     DONE geçişi tr_cleaning_tasks_room_status ile odayı AVAILABLE yapar; sonraki turda
+    --     aynı odaya yeni misafir girebilir. (Açık iş yalnızca bu turun çıkışlarından gelir.)
+    UPDATE ct SET status = 'DONE', assigned_staff_id = hk.staff_id,
+                  started_at = DATEADD(hour, 1, ct.created_at), completed_at = DATEADD(hour, 2, ct.created_at)
+    FROM dbo.cleaning_tasks AS ct
+    JOIN dbo.rooms AS rm ON rm.id = ct.room_id
+    JOIN dbo.room_types AS rt ON rt.id = rm.room_type_id
+    JOIN #housekeeping AS hk ON hk.hotel_id = rt.hotel_id
+    WHERE ct.status = 'PENDING'
+      AND ct.room_id IN (SELECT room_id FROM #plan WHERE k = @k AND target = 'COMPLETED');
+
+    SET @k += 1;
+END
+
+-- -----------------------------------------------------------------------------
+-- 8) Rezervasyon durumları: CONFIRMED -> CHECKED_IN -> COMPLETED (V003 durum makinesi sırası).
+--    Durum geçişi kilitleri değiştirmez (dört durum da kilit tutar); bu yüzden döngüden sonra
+--    toplu yapılabilir.
+-- -----------------------------------------------------------------------------
 UPDATE r SET status = 'CHECKED_IN'
 FROM dbo.reservations AS r JOIN #plan AS p ON p.res_id = r.id
 WHERE p.target IN ('CHECKED_IN', 'COMPLETED');
 
--- Ek hizmetler: konaklamaların yarısında kahvaltı (kişi x gece), beşte birinde spa.
--- Birim fiyat o anki katalog fiyatından kopyalanır (hizmet fiyatı snapshot'ı).
-INSERT INTO dbo.stay_services (stay_id, extra_service_id, quantity, unit_price, served_at, added_by_staff_id)
-SELECT s.id, es.id, p.party * DATEDIFF(day, p.check_in, p.check_out), es.unit_price,
-       DATEADD(hour, 6, s.actual_check_in_at), rc.staff_id
-FROM dbo.stays AS s
-JOIN #plan AS p ON p.res_id = s.reservation_id
-JOIN #reception AS rc ON rc.hotel_id = p.hotel_id
-JOIN dbo.extra_services AS es ON es.hotel_id = p.hotel_id AND es.code = 'BREAKFAST'
-WHERE p.res_id % 2 = 0
-UNION ALL
-SELECT s.id, es.id, 1, es.unit_price, DATEADD(hour, 8, s.actual_check_in_at), rc.staff_id
-FROM dbo.stays AS s
-JOIN #plan AS p ON p.res_id = s.reservation_id
-JOIN #reception AS rc ON rc.hotel_id = p.hotel_id
-JOIN dbo.extra_services AS es ON es.hotel_id = p.hotel_id AND es.code = 'SPA'
-WHERE p.res_id % 5 = 0;
-
--- -----------------------------------------------------------------------------
--- 8) Check-out (yalnızca COMPLETED): çıkış günü 12.00 İstanbul (= 09.00 UTC). Hizmet borcu
---    CHECKOUT işlemiyle kartla tahsil edilir (oda bedeli zaten önceden ödendi).
--- -----------------------------------------------------------------------------
-UPDATE s SET actual_check_out_at = DATEADD(hour, 9, CAST(p.check_out AS datetime2(3))),
-             check_out_staff_id = rc.staff_id
-FROM dbo.stays AS s
-JOIN #plan AS p ON p.res_id = s.reservation_id
-JOIN #reception AS rc ON rc.hotel_id = p.hotel_id
+UPDATE r SET status = 'COMPLETED'
+FROM dbo.reservations AS r JOIN #plan AS p ON p.res_id = r.id
 WHERE p.target = 'COMPLETED';
 
+-- -----------------------------------------------------------------------------
+-- 9) Check-out ödemeleri: hizmet borcu CHECKOUT işlemiyle kartla tahsil edilir (oda bedeli
+--    önceden ödendi). usp_check_out'taki "bakiye > 0 ise CHECKOUT işlemi" kuralının aynısı:
+--    hizmeti olmayan konaklamada sıfır tutarlı ödeme satırı yazılmaz.
+-- -----------------------------------------------------------------------------
 INSERT INTO dbo.payment_operations (reservation_id, operation_type, created_at)
 SELECT p.res_id, 'CHECKOUT', DATEADD(hour, 9, CAST(p.check_out AS datetime2(3)))
 FROM #plan AS p
@@ -317,18 +366,6 @@ JOIN dbo.stays AS s ON s.reservation_id = po.reservation_id
 JOIN dbo.payment_methods AS pm ON pm.code = 'CARD'
 WHERE po.operation_type = 'CHECKOUT'
   AND po.reservation_id IN (SELECT res_id FROM #plan);
-
-UPDATE r SET status = 'COMPLETED'
-FROM dbo.reservations AS r JOIN #plan AS p ON p.res_id = r.id
-WHERE p.target = 'COMPLETED';
-
--- -----------------------------------------------------------------------------
--- 9) Oda durumu: şu an misafiri olan odalar OCCUPIED. (7. günde bu işi tr_stays_room_status
---    trigger'ı yapacak; o zaman bu satır kaldırılacak.)
--- -----------------------------------------------------------------------------
-UPDATE rm SET status = 'OCCUPIED'
-FROM dbo.rooms AS rm JOIN #plan AS p ON p.room_id = rm.id
-WHERE p.target = 'CHECKED_IN';
 
 COMMIT TRANSACTION;
 
