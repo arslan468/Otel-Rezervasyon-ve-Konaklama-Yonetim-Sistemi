@@ -12,7 +12,9 @@
       5) İade, tahsilatın %50'sini aşmıyor; iade yalnızca CANCELLED rezervasyonda.
       6) COMPLETED'ın kapalı, CHECKED_IN'in açık konaklaması var; açık konaklamanın odası OCCUPIED;
          bir odada en fazla bir açık konaklama.
-      7) Demo değişiklikleri audit_logs'a SEED kaynağıyla yazılmış.
+      7) (7. gün) Her check-out'un tamamlanmış (DONE) temizlik işi var; açık konaklaması olmayan
+         demo odası AVAILABLE (V007/V008 trigger'ları oda durumunu doğru yönetmiş).
+      8) Demo değişiklikleri audit_logs'a SEED kaynağıyla yazılmış.
     Demo verisi yoksa (seed çalışmamışsa) test atlanır.
   NEDEN? Demo verisi doğrudan INSERT/UPDATE ile kuruldu; trigger'lar çoğu kuralı korusa da
   "kilit sayısı = gece sayısı" gibi tablolar arası tutarlılığı burada toplu olarak doğrularız.
@@ -104,7 +106,25 @@ SELECT @n = COUNT(*) FROM (
     GROUP BY r.room_id HAVING COUNT(*) > 1) AS x;
 IF @n > 0 SET @errors += CONCAT(@n, N' odada birden fazla açık konaklama; ');
 
--- 7) Audit izi
+-- 7) Temizlik ve oda durumu (V007 tr_stays_room_status + V008 tr_cleaning_tasks_room_status).
+--    Seed her check-out'tan sonra temizliği DONE yapar; trigger iş açtıysa created_at = çıkış zamanı.
+SELECT @n = COUNT(*) FROM @demo AS d
+JOIN dbo.stays AS s ON s.reservation_id = d.id
+WHERE d.status = 'COMPLETED'
+  AND NOT EXISTS (SELECT 1 FROM dbo.cleaning_tasks ct
+                  WHERE ct.room_id = d.room_id AND ct.status = 'DONE' AND ct.created_at = s.actual_check_out_at);
+IF @n > 0 SET @errors += CONCAT(@n, N' check-out için tamamlanmış temizlik işi yok; ');
+
+-- Açık konaklaması olmayan demo odaları AVAILABLE olmalı (OCCUPIED/CLEANING kalmamalı).
+SELECT @n = COUNT(*)
+FROM dbo.rooms AS rm
+WHERE rm.id IN (SELECT room_id FROM @demo)
+  AND rm.status <> 'AVAILABLE'
+  AND NOT EXISTS (SELECT 1 FROM dbo.stays s JOIN dbo.reservations r ON r.id = s.reservation_id
+                  WHERE r.room_id = rm.id AND s.actual_check_out_at IS NULL);
+IF @n > 0 SET @errors += CONCAT(@n, N' boş odanın durumu AVAILABLE değil; ');
+
+-- 8) Audit izi
 IF NOT EXISTS (SELECT 1 FROM dbo.audit_logs WHERE table_name = 'reservations' AND source = 'SEED')
     SET @errors += N'SEED kaynaklı rezervasyon logu yok; ';
 IF NOT EXISTS (SELECT 1 FROM dbo.audit_logs WHERE table_name = 'payments' AND source = 'SEED')
@@ -121,5 +141,5 @@ END
 DECLARE @summary nvarchar(400) = N'';
 SELECT @summary = CONCAT(@summary, status, N'=', cnt, N' ')
 FROM (SELECT status, COUNT(*) AS cnt FROM @demo GROUP BY status) AS x;
-PRINT CONCAT(N'08_demo_data_integrity: 7 kontrol tamam; durumlar: ', @summary);
+PRINT CONCAT(N'08_demo_data_integrity: 8 kontrol tamam; durumlar: ', @summary);
 GO
