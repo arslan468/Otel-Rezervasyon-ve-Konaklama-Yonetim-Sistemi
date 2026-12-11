@@ -197,7 +197,7 @@ SET @stay = SCOPE_IDENTITY();
 UPDATE dbo.reservations SET status='CHECKED_IN' WHERE id=@res;
 UPDATE dbo.stays SET actual_check_out_at=SYSUTCDATETIME(), check_out_staff_id=@rec WHERE id=@stay;
 INSERT dbo.stay_adjustments(stay_id,code,amount,description,created_by_staff_id) VALUES (@stay,'LATE_CHECKOUT',4000,N'Geç çıkış',@rec);
-INSERT dbo.cleaning_tasks(room_id,created_by_staff_id) VALUES (@room,@rec);
+-- Temizlik işi ELLE açılmaz: V007'deki tr_stays_room_status check-out anında açtı (oda CLEANING).
 UPDATE dbo.cleaning_tasks SET status='DONE', assigned_staff_id=@hk, started_at=SYSUTCDATETIME(), completed_at=SYSUTCDATETIME() WHERE room_id=@room;
 -- Temizlik bittiği için aynı odaya yeni açık iş açılabilmeli (filtered unique index)
 INSERT dbo.cleaning_tasks(room_id,created_by_staff_id) VALUES (@room,@rec);
