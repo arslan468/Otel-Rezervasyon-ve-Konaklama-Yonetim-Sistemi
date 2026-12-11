@@ -35,3 +35,8 @@
 | 2026-12-11 | Rollback kanıt testi gerçek (COMMIT edilmiş) veri + geçici hata trigger'ı + önce/sonra temizleme ile yapılır. | Procedure'ün ROLLBACK'i dış transaction'ı da geri aldığı için dış transaction içinde karşılaştırma yapılamaz. | Test |
 | 2026-12-11 | Temizlik işinin `created_at` değeri check-out zamanıdır. | Temizlik süresi raporu (8. gün) çıkış anından ölçülsün. | DB, raporlar |
 | 2026-12-11 | Demo verisinde konaklamalar tur tur (k = 0..9) yazılır: giriş → hizmet → çıkış → temizlik DONE. | Trigger'lar dolu odaya girişi engellediği için aynı odanın konaklamaları kronolojik sırayla işlenmeli. | DB, demo |
+| 2026-12-11 | 8. gün iki migration: `V009__reporting_views.sql` (Alp), `V010__performance_indexes.sql` (Efe). | Her üyenin commit'i kendi dosyası. | DB |
+| 2026-12-11 | Raporlar inline TVF (`fn_report_*`) + yetkili procedure; aylık rapor dönem fonksiyonunu ay ay çağırır. | Tek formül; JOIN'lenebilir; parametreli. | DB, API |
+| 2026-12-11 | Raporları yalnızca aktif ADMIN görür (`fn_is_report_admin`); resepsiyon 51007. | Sözleşme yetki tablosu. | DB, API |
+| 2026-12-11 | Rapor tarih filtreleri sütuna değil sabite uygulanır (yerel gün → UTC). | Sargable; indeks kullanılabilsin. | DB |
+| 2026-12-11 | İndeks ölçümü ayrı `AnadoluHotelsBenchmark` DB'sinde, `reservations` ile aynı tipte 60.000 satırlık tabloda; her PR'da CI'da yeniden çalışır, okuma azalmazsa kırmızı. | Asıl DB'nin doğruluk indeksleri düşürülmez; trigger'lar ölçümü bozmaz. | DB, rapor |

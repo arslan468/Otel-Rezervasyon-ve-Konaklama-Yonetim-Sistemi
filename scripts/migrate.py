@@ -15,6 +15,9 @@ KOMUTLAR
   python3 scripts/migrate.py seed        # database/seed/*.sql örnek verisini yükler
   python3 scripts/migrate.py test        # database/tests/*.sql testlerini koşar (biri bile düşerse çıkış kodu 1)
   python3 scripts/migrate.py all         # yukarıdakilerin hepsi, bu sırayla
+  python3 scripts/migrate.py benchmark   # database/benchmark/*.sql: indeks önce/sonra ölçümü (8. gün)
+                                         # (ayrı AnadoluHotelsBenchmark veritabanında; "all"a dahil değil,
+                                         #  çünkü 60.000 satır üretir ve geliştirme kurulumunda gerekmez)
 
 NEDEN "MIGRATION" YAKLAŞIMI?
   Veritabanı şeması projede adım adım büyüyor (V001 katalog, V002 işlem tabloları,
@@ -43,6 +46,7 @@ BAĞLANTILI DOSYALAR
   database/migrations/V*.sql     -> migrate komutu
   database/seed/*.sql            -> seed komutu
   database/tests/*.sql           -> test komutu
+  database/benchmark/*.sql       -> benchmark komutu (sonuçların yorumu: docs/index-benchmark.md)
   .github/workflows/ci.yml       -> her PR'da bootstrap, migrate (x2), seed, test
 ================================================================================
 """
@@ -181,6 +185,7 @@ def run_dir(sub: str) -> None:
     database/<sub>/ altındaki .sql dosyalarını ad sırasıyla çalıştırır.
       sub="seed"  : örnek veri; bir dosya hata verirse durur (sonrakiler ona bağlı olabilir).
       sub="tests" : testler; hepsi çalıştırılır, en sonda kalanlar listelenir.
+      sub="benchmark": indeks ölçümü; seed gibi ilk hatada durur.
     Test dosyaları başarısızlıkta THROW eder; sqlcmd -b sayesinde bu çıkış koduna yansır.
     """
     db = env("MSSQL_DB", "AnadoluHotels")
@@ -214,6 +219,8 @@ def main() -> None:
         "seed": [lambda: run_dir("seed")],
         "test": [lambda: run_dir("tests")],
         "all": [bootstrap, migrate, lambda: run_dir("seed"), lambda: run_dir("tests")],
+        # Benchmark ayrı komut: ölçüm uzun sürer ve kendi veritabanını kurar (8. gün, Efe).
+        "benchmark": [lambda: run_dir("benchmark")],
     }
     if len(sys.argv) != 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)  # yanlış kullanımda yardım metnini göster
