@@ -119,3 +119,19 @@ Her gün iki commit'ten sonra güncellenir. "Nasıl anlatırım" kısmı sunum h
 - Erken çıkış: iade yok; ama bugünden sonraki gecelerin kilitleri silinir, oda o tarihlere yeniden satılabilir. Gece fiyatları geçmiş kayıt olarak kalır.
 
 **Sıradaki ilk komut (Gün 8):** `MSSQL_PASSWORD=... python3 scripts/migrate.py all`, ardından raporlama view'ları (Alp) ve indeksler + ölçüm (Efe).
+
+## Gün 8 — 11 Aralık 2026 (13 Aralık işi iki gün erken yapıldı)
+
+**Alp:** `V009__reporting_views.sql`. Dört view: bugünkü giriş/çıkış, oda operasyon durumu, rezervasyon bakiyesi, temizlik süreleri. Rapor fonksiyonları: `fn_report_period` (doluluk, net tahsilat, konaklama geliri, iptal oranı), oda tipine göre tahsilat, en çok kullanılan hizmetler. Procedure'ler: `usp_report_period` ve `usp_report_monthly`, ikisi de yalnızca yöneticiye açık. Test: `tests/11_reports_views.sql`, elle hesaplanmış fixture ile.
+
+**Efe:** `V010__performance_indexes.sql` (14 indeks), `database/benchmark/index_comparison.sql` (ayrı veritabanında 60.000 satır, önce/sonra ölçüm), `migrate.py benchmark` komutu ve CI adımı, `tests/12_indexes.sql`, `docs/index-benchmark.md` (gerçek CI ölçümleri).
+
+**Nasıl anlatırım:**
+- View mi, fonksiyon mu, procedure mü? View parametre almaz; "şu an" listeleri için kullanılır (bugünkü girişler, oda durumu). Rapor tarih ve otel parametresi istediği için inline tablo fonksiyonu olarak yazıldı; JOIN'lenebilir ve aylık rapor aynı fonksiyonu 12 kez çağırır. Yetki ve doğrulama gereken API çağrıları procedure'den geçer.
+- Doluluk: dolu oda-gece / kapasite oda-gece. Kapasite her gece açılmış oda sayısıdır; dolu gece gerçek giriş-çıkış aralığından sayılır (çıkış günü hariç, erken çıkanın kalan geceleri sayılmaz).
+- Net tahsilat ile konaklama geliri neden farklı? Biri paranın girdiği gün (ön ödeme, iade günü), diğeri konaklamanın bittiği gün. Aynı ay için farklı çıkmaları normal.
+- JOIN çarpılması: iki ödeme ve bir hizmet aynı JOIN'de toplanırsa tutar katlanır. Her toplam ayrı alt sorguda hesaplanır; test 11 bunu 1300 ve 1800 ile kanıtlar.
+- Sargable: `created_at >= DATEADD(hour, -3, @from)`. Sütun fonksiyona sokulursa indeks seek yapamaz.
+- İndeks kanıtı: müsaitlik sorgusu 521 sayfadan 3 sayfaya, misafir geçmişi 521 sayfadan 2 sayfaya indi (STATISTICS IO). Scan yerine seek yapılıyor.
+
+**Sıradaki ilk komut (Gün 9):** `MSSQL_PASSWORD=... python3 scripts/migrate.py all`, ardından backend'de JWT girişi ve rollerin bağlanması.

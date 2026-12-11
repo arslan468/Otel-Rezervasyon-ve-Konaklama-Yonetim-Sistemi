@@ -89,6 +89,11 @@ jobs:
         run: python3 scripts/migrate.py seed
       - name: SQL testleri
         run: python3 scripts/migrate.py test
+      # 8. gün: indeks önce/sonra ölçümü. Ayrı AnadoluHotelsBenchmark veritabanında 60.000 satır;
+      # "BENCHMARK ..." satırları docs/index-benchmark.md'deki tablonun kaynağıdır. İndeks okuma
+      # sayısını azaltmazsa betik THROW eder ve iş kırmızı olur.
+      - name: İndeks karşılaştırması (benchmark)
+        run: python3 scripts/migrate.py benchmark
 
   # ---------------------------------------------------------------------------
   # 3) Docker: canlı ortamda kullanılacak backend imajı derlenebiliyor mu ve
