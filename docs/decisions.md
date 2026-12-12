@@ -40,3 +40,9 @@
 | 2026-12-11 | Raporları yalnızca aktif ADMIN görür (`fn_is_report_admin`); resepsiyon 51007. | Sözleşme yetki tablosu. | DB, API |
 | 2026-12-11 | Rapor tarih filtreleri sütuna değil sabite uygulanır (yerel gün → UTC). | Sargable; indeks kullanılabilsin. | DB |
 | 2026-12-11 | İndeks ölçümü ayrı `AnadoluHotelsBenchmark` DB'sinde, `reservations` ile aynı tipte 60.000 satırlık tabloda; her PR'da CI'da yeniden çalışır, okuma azalmazsa kırmızı. | Asıl DB'nin doğruluk indeksleri düşürülmez; trigger'lar ölçümü bozmaz. | DB, rapor |
+| 2026-12-12 | Kimlik doğrulama Spring Security OAuth2 Resource Server + Nimbus (HS256); JJWT yok. Token claim'leri yalnızca `sub` (users.id), `role`, `iss`, `iat`, `exp`. | Sözleşme; JWT şifreli değil. | API |
+| 2026-12-12 | Her istekte kullanıcı DB'den okunur (aktiflik); otel kapsamı token'da değil DB'de. | Pasifleştirme anında etkili olsun. | API |
+| 2026-12-12 | Demo hesapları SQL seed yerine `DemoAccountInitializer` (`demo` profili, `DEMO_PASSWORD`) ile; admin için boş genel müdür personeli yoksa "Demo Yönetici" personeli eklenir. | Parola/hash repoya girmesin; `sistem@` hesabı mevcut genel müdüre bağlı (UX_users_staff). | API, demo |
+| 2026-12-12 | Procedure çağrıları yalnızca `ProcedureExecutor` üzerinden; SESSION_CONTEXT set → çağrı → finally clear aynı bağlantıda. Adlar regex ile doğrulanır, değerler `?` ile bağlanır. | Audit doğruluğu, havuzda sızıntı yok, SQL injection yok. | API, DB |
+| 2026-12-12 | SQL hata eşlemesi: 51001→409, 51002→410, 51003→409, 51004/51005/51010→400, 51007→403, 51006/51008/51009→409, 2601/2627→409 DUPLICATE, 1205→409 CONCURRENCY_CONFLICT; diğerleri 500. | Sözleşme bölüm 9.1. | API |
+| 2026-12-12 | Backend testleri veritabanısız: birim + `@WebMvcTest` (Boot 4: spring-boot-starter-webmvc-test, -security-test). | CI backend işi SQL Server beklemesin; SQL doğruluğu database işinde. | Test |

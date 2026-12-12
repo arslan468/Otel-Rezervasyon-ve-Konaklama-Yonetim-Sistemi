@@ -76,6 +76,18 @@
             <artifactId>spring-security-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- 9. gün: @WebMvcTest dilimi (yalnızca web katmanı + güvenlik filtreleri, veritabanı YOK).
+             Spring Boot 4'te test dilimleri ayrı modüllere bölündü; bu iki starter onları getirir. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>

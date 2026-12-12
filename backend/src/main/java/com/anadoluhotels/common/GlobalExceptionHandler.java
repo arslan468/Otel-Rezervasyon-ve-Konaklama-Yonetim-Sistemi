@@ -9,7 +9,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -55,6 +59,36 @@ public class GlobalExceptionHandler {
                 .map(f -> new ApiError.FieldError(f.getField(), f.getDefaultMessage()))
                 .toList();
         return build(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Gönderilen alanlarda hata var.", fields);
+    }
+
+    // 9. gün (Efe): query parametresi eksik (ör. /availability?hotelId= yok), yanlış tipte
+    // (hotelId=abc, tarih 20-12-2026) ya da @Min/@Max ihlali (partySize=0) veya bozuk JSON gövdesi.
+    // Hepsi istemci hatasıdır: 500 değil 400 VALIDATION_ERROR. Alan adı fieldErrors'a yazılır.
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ApiError> handleMissingParam(MissingServletRequestParameterException ex) {
+        return build(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Eksik parametre.",
+                List.of(new ApiError.FieldError(ex.getParameterName(), "zorunlu")));
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiError> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        return build(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Parametre biçimi hatalı.",
+                List.of(new ApiError.FieldError(ex.getName(), "geçersiz değer")));
+    }
+
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ApiError> handleMethodValidation(HandlerMethodValidationException ex) {
+        List<ApiError.FieldError> fields = ex.getParameterValidationResults().stream()
+                .flatMap(r -> r.getResolvableErrors().stream()
+                        .map(e -> new ApiError.FieldError(r.getMethodParameter().getParameterName(),
+                                e.getDefaultMessage())))
+                .toList();
+        return build(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Gönderilen alanlarda hata var.", fields);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiError> handleUnreadable(HttpMessageNotReadableException ex) {
+        return build(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "İstek gövdesi okunamadı (geçersiz JSON).", List.of());
     }
 
     // Beklenmeyen her şey (NullPointer, SQL hatası vb.) en son buraya düşer.
