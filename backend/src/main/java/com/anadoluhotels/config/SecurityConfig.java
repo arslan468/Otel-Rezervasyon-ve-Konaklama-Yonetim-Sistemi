@@ -65,6 +65,10 @@ public class SecurityConfig {
                         // Yönetici ve resepsiyon ekranlarının API'leri: rol kontrolü burada.
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/reception/**").hasAnyRole("RECEPTION", "ADMIN")
+                        // "Benim ..." uçları (GET /me/reservations): yalnızca misafir hesabı. Personelin
+                        // kendi "rezervasyonları" yoktur; resepsiyon listesi /reception/reservations'da (11. gün).
+                        // Kural URL düzeyinde: reddedilince RestSecurityHandlers aynı JSON 403'ü döner.
+                        .requestMatchers("/api/v1/me/**").hasRole("GUEST")
                         // Geri kalan API: giriş yapmış her rol (sahiplik kontrolü servislerde).
                         .requestMatchers("/api/v1/**").authenticated()
                         // Geri kalan her şey kapalı.
