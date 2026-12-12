@@ -46,3 +46,10 @@
 | 2026-12-12 | Procedure çağrıları yalnızca `ProcedureExecutor` üzerinden; SESSION_CONTEXT set → çağrı → finally clear aynı bağlantıda. Adlar regex ile doğrulanır, değerler `?` ile bağlanır. | Audit doğruluğu, havuzda sızıntı yok, SQL injection yok. | API, DB |
 | 2026-12-12 | SQL hata eşlemesi: 51001→409, 51002→410, 51003→409, 51004/51005/51010→400, 51007→403, 51006/51008/51009→409, 2601/2627→409 DUPLICATE, 1205→409 CONCURRENCY_CONFLICT; diğerleri 500. | Sözleşme bölüm 9.1. | API |
 | 2026-12-12 | Backend testleri veritabanısız: birim + `@WebMvcTest` (Boot 4: spring-boot-starter-webmvc-test, -security-test). | CI backend işi SQL Server beklemesin; SQL doğruluğu database işinde. | Test |
+| 2026-12-12 | Rezervasyon okumalarında (GET) yetki Java'da `ReservationService.canAccess` ile, yazmalarda procedure içinde `fn_actor_can_act` ile; iki kural aynı. Yetkisiz kişiye 404. | Düz SELECT'te procedure yok; varlık bilgisi sızmasın. | API |
+| 2026-12-12 | Misafir rezervasyonunda `bookerGuestId` yok sayılır (token'daki misafir); personelde zorunlu. | Sözleşme 9.3. | API |
+| 2026-12-12 | Procedure sonuçları OUTPUT parametresinden değil son SELECT'ten okunur (`ProcedureExecutor.queryProcedure`). | V005/V006 procedure'leri aynı değerleri SELECT ile de döndürüyor; tek çağırma biçimi. | API |
+| 2026-12-12 | Ödeme parçaları procedure'e JSON metni olarak gider (`OPENJSON`), TVP kullanılmaz. | Sürücüye bağımlı kod yok; değer yine `?` ile bağlanır. | API, DB |
+| 2026-12-12 | `idempotencyKey` istekte zorunlu ama şimdilik yalnızca log'a yazılır; çift işlem koruması `UNIQUE(reservation_id, operation_type)` ve procedure'ün tekrar çağrıda ilk sonucu dönmesi. Sözleşmedeki `idempotency_key`/`request_hash` sütunları V002'de yok. | Aynı rezervasyonda tek oda ödemesi / tek iptal kuralı bu kısıtla zaten garanti. | API, DB |
+| 2026-12-12 | Misafir görünümünde `roomNumber` alanı JSON'a hiç yazılmaz (`@JsonInclude(NON_NULL)`); personel görür. | Sözleşme 9.3; oda bazlı doluluk bilgisi sızmasın. | API |
+| 2026-12-12 | `GET /me/**` yalnız GUEST (URL kuralı, `SecurityConfig`). | Reddedilen istek aynı JSON 403 biçiminde dönsün. | API |

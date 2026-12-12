@@ -153,3 +153,28 @@ Her gün iki commit'ten sonra güncellenir. "Nasıl anlatırım" kısmı sunum h
 - Procedure hatası nasıl HTTP koduna dönüşüyor? `THROW 51001` → sürücü `SQLException.getErrorCode() = 51001` → `SqlErrorTranslator` → 409 `ROOM_UNAVAILABLE`, mesaj bizim Türkçe metnimiz. Diğer SQL hataları 500 olur ve SQL metni dışarı çıkmaz.
 
 **Sıradaki ilk komut (Gün 10):** `./mvnw -B verify` (backend), ardından rezervasyon (hold), ödeme ve iptal endpoint'leri.
+
+## Gün 10 — 12 Aralık 2026 (takvim 4 gün önde)
+
+**Alp:** Rezervasyon uçları. `ReservationController` (`POST /reservations` 201, `GET /reservations/{id}`, `GET /me/reservations?scope=ACTIVE|PAST|ALL&page=&size=`, `GET /payment-methods`), `ReservationService` (rezervasyon sahibi seçimi, görüntüleme yetkisi), `ReservationQueryRepository` (`usp_create_reservation_hold` çağrısı, ayrıntı/liste sorguları), `ReservationDtos`; `SecurityConfig`'e `/api/v1/me/**` yalnız GUEST kuralı.
+
+**Efe:** Demo ödeme ve iptal. `PaymentController` (`POST /reservations/{id}/demo-payment`, `POST /reservations/{id}/cancel`), `PaymentService` (parçaları JSON'a çevirip `usp_pay_reservation`'a verir), `PaymentRepository` (`usp_pay_reservation`, `usp_cancel_reservation`, işlem no, `vw_reservation_balance` net ödenen), `PaymentDtos`.
+
+**Testler:** Backend 61 test (24 yeni): `ReservationServiceTest`, `ReservationControllerTest`, `ReservationQueryRepositoryTest`, `PaymentServiceTest`, `PaymentControllerTest`.
+
+**Uçtan uca akış (Postman / frontend):**
+1. `POST /auth/login` (misafir) → token
+2. `GET /availability?hotelId=1&checkInDate=...&checkOutDate=...&partySize=2` → oda tipi ve `roomAmount`
+3. `POST /reservations` `{"roomTypeId":1,"checkInDate":"...","checkOutDate":"...","partySize":2}` → `id`, `holdExpiresAt`, `roomAmount`
+4. `POST /reservations/{id}/demo-payment` `{"idempotencyKey":"<uuid>","parts":[{"methodCode":"CARD","amount":"<roomAmount>"}]}` → CONFIRMED
+5. `POST /reservations/{id}/cancel` `{"reason":"...","idempotencyKey":"<uuid>"}` → CANCELLED, girişe 24 saatten fazla varsa %50 iade
+
+**Nasıl anlatırım:**
+- Misafir başkası adına rezervasyon açabilir mi? Hayır. Gövdedeki `bookerGuestId` misafirde yok sayılır, token'daki misafir kullanılır. Procedure de `fn_actor_can_act` ile ayrıca kontrol eder.
+- Başkasının rezervasyonuna neden 403 değil 404? İd'ler sıralı; 403 "böyle bir kayıt var" demek olurdu. 404 ile varlık bilgisi de sızmaz (IDOR önlemi).
+- Bölünmüş ödeme procedure'e nasıl gidiyor? Tek `nvarchar(max)` JSON parametresiyle; procedure `OPENJSON ... WITH` ile tabloya çevirir. Tablo tipi parametre (TVP) sürücüye bağımlı kod gerektirirdi.
+- Çift tıklamada iki kez para çekilir mi? Hayır. `UNIQUE(reservation_id, operation_type)` ikinci ROOM_PAYMENT'ı imkânsız kılar; procedure tekrar çağrıda ilk sonucu döner.
+- Tutarı kim belirler? Sunucu. İstemcinin gönderdiği parçaların toplamı gece fiyatlarının toplamına eşit değilse 400 `PAYMENT_AMOUNT_MISMATCH`.
+- Ödeme süresi dolarsa? Procedure 51002 fırlatır, API 410 `HOLD_EXPIRED` döner; frontend "süre doldu, yeniden ara" ekranını gösterir.
+
+**Sıradaki ilk komut (Gün 11):** `./mvnw -B verify`, ardından resepsiyon uçları (check-in, ek hizmet, hesap, check-out, temizlik, günlük giriş/çıkış listesi, oda durumu) ve yönetici rapor uçları.
