@@ -51,7 +51,11 @@ services:
       DB_URL: jdbc:sqlserver://sqlserver:1433;databaseName=AnadoluHotels;encrypt=true;trustServerCertificate=true
       DB_USER: ${DB_USER:-otel_app}                  # az yetkili uygulama kullanıcısı (docs/deploy.md adım 4)
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD .env dosyasında tanımlı olmalı}
-      JWT_SECRET_BASE64: ${JWT_SECRET_BASE64:-}      # 9. günde zorunlu olacak
+      # Token imza anahtarı ZORUNLU (9. gün): boş kalırsa her yeniden başlatmada token'lar geçersiz olurdu.
+      JWT_SECRET_BASE64: ${JWT_SECRET_BASE64:?JWT_SECRET_BASE64 .env dosyasında tanımlı olmalı}
+      # "demo" profili: DemoAccountInitializer sunum hesaplarını (yönetici, 4 resepsiyon, misafir) açar.
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-demo}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}              # boşsa demo hesapları oluşturulmaz
       FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:5173}   # canlıda https://otel.<alan-adı>
       MAIL_ENABLED: ${MAIL_ENABLED:-false}
       MAIL_USERNAME: ${MAIL_USERNAME:-}

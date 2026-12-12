@@ -53,6 +53,16 @@ app:
   frontend-origin: ${FRONTEND_ORIGIN:http://localhost:5173}   # CORS'ta izin verilen tek adres (WebConfig).
   upload-dir: ${UPLOAD_DIR:./runtime/uploads}                  # Otel/oda fotoğraflarının kaydedileceği klasör.
   mail-enabled: ${MAIL_ENABLED:false}                          # Yerelde/CI'da gerçek e-posta gitmesin diye varsayılan kapalı.
+  jwt:
+    # HS256 imza anahtarı: Base64 kodlu en az 32 bayt (openssl rand -base64 32). Repoya YAZILMAZ;
+    # canlıda Mac'teki .env'den gelir. Boşsa JwtConfig her açılışta rastgele anahtar üretir
+    # (yerel geliştirme için; yeniden başlatınca eski token'lar geçersiz olur).
+    secret-base64: ${JWT_SECRET_BASE64:}
+    ttl-minutes: 60                                             # Token ömrü (sözleşme bölüm 9.1: 60 dakika).
+    issuer: anadolu-hotels                                      # "iss" claim'i; başka sistemin token'ı kabul edilmez.
+  # Demo giriş hesaplarının ortak parolası (yalnızca "demo" profili; DemoAccountInitializer).
+  # Boşsa demo hesapları oluşturulmaz. Parola log'a yazılmaz, veritabanına BCrypt hash'i girer.
+  demo-password: ${DEMO_PASSWORD:}
 
 management:
   endpoints:
