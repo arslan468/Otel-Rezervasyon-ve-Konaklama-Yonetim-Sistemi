@@ -135,3 +135,21 @@ Her gün iki commit'ten sonra güncellenir. "Nasıl anlatırım" kısmı sunum h
 - İndeks kanıtı: müsaitlik sorgusu 521 sayfadan 3 sayfaya, misafir geçmişi 521 sayfadan 2 sayfaya indi (STATISTICS IO). Scan yerine seek yapılıyor.
 
 **Sıradaki ilk komut (Gün 9):** `MSSQL_PASSWORD=... python3 scripts/migrate.py all`, ardından backend'de JWT girişi ve rollerin bağlanması.
+
+## Gün 9 — 12 Aralık 2026 (takvim 3 gün önde)
+
+**Alp:** Backend kimlik doğrulama. `JwtConfig` (HS256 imza, BCrypt), `JwtTokenService` (sub = kullanıcı id, role, 60 dk), `SecurityConfig` (rol kuralları: `/admin/**` ADMIN, `/reception/**` RECEPTION/ADMIN, geri kalan API giriş ister), `RestSecurityHandlers` (JSON 401/403), `AuthController` (`POST /auth/login`, `POST /auth/register`, `GET /auth/me`), `UserAccountRepository`, `CurrentUserService`, `DemoAccountInitializer` (`demo` profili, `DEMO_PASSWORD`).
+
+**Efe:** Veritabanı köprüsü ve public katalog. `ProcedureExecutor` (her çağrıda `SESSION_CONTEXT` actor/source ayarla, çalıştır, finally'de temizle), `SqlErrorTranslator` (51001..51010 ve UNIQUE/deadlock → HTTP kodu), `CatalogController` (`GET /hotels`, `/hotels/{id}`, `/hotels/{id}/room-types`, `/availability`), `CatalogService`, `CatalogQueryRepository`; `GlobalExceptionHandler`'a parametre hataları için 400.
+
+**Demo hesapları (sunum):** `yonetici@anadoluhotels.local`, `resepsiyon.ist|ank|siv|cnk@anadoluhotels.local`, `misafir@anadoluhotels.local`. Parola Mac'teki `.env` içindeki `DEMO_PASSWORD`; repoda yok.
+
+**Nasıl anlatırım:**
+- Kimlik doğrulama ile yetkilendirme farkı: JWT "kimsin?" sorusunu cevaplar (imza + süre). "Bunu yapabilir misin?" sorusunu yol kuralları (rol) ve procedure içindeki `fn_actor_can_act` (sahiplik/otel) cevaplar.
+- JWT şifreli mi? Hayır, Base64. İmza yalnızca değiştirilemediğini garanti eder; bu yüzden içinde yalnızca kullanıcı id'si ve rol var.
+- Hesap pasifleştirilirse? Her istekte `CurrentUserService` kullanıcıyı veritabanından okur; token süresi dolmasa da erişim kesilir.
+- Yanlış e-posta ve yanlış parola neden aynı hata? Saldırgan hangi e-postaların kayıtlı olduğunu öğrenemesin.
+- `SESSION_CONTEXT` neden temizleniyor? Bağlantı havuzu bağlantıyı başka isteğe verir; temizlenmezse audit log'a önceki kullanıcının id'si yazılırdı.
+- Procedure hatası nasıl HTTP koduna dönüşüyor? `THROW 51001` → sürücü `SQLException.getErrorCode() = 51001` → `SqlErrorTranslator` → 409 `ROOM_UNAVAILABLE`, mesaj bizim Türkçe metnimiz. Diğer SQL hataları 500 olur ve SQL metni dışarı çıkmaz.
+
+**Sıradaki ilk komut (Gün 10):** `./mvnw -B verify` (backend), ardından rezervasyon (hold), ödeme ve iptal endpoint'leri.

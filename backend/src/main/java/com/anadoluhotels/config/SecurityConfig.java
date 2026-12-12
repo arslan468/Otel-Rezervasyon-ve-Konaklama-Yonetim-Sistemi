@@ -23,6 +23,7 @@ import com.anadoluhotels.security.RestSecurityHandlers;
  *   2) Token'daki "role" claim'i ROLE_GUEST / ROLE_RECEPTION / ROLE_ADMIN yetkisine çevrilir.
  *   3) Yol kuralları (yukarıdan aşağı İLK eşleşen kural uygulanır):
  *        health, Swagger, POST /auth/login, POST /auth/register  -> herkese açık
+ *        GET /hotels, /hotels/**, /availability (katalog)         -> herkese açık (9. gün, Efe)
  *        /api/v1/admin/**                                        -> yalnızca ADMIN
  *        /api/v1/reception/**                                    -> RECEPTION veya ADMIN
  *        /api/v1/** (geri kalan API)                             -> giriş yapmış herkes
@@ -58,6 +59,9 @@ public class SecurityConfig {
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         // Giriş ve misafir kaydı: henüz token yok, açık olmak zorunda.
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/register").permitAll()
+                        // Herkese açık katalog ve müsaitlik araması (yalnızca okuma, GET): misafir giriş
+                        // yapmadan otelleri ve boş odaları görebilsin (CatalogController).
+                        .requestMatchers(HttpMethod.GET, "/api/v1/hotels", "/api/v1/hotels/**", "/api/v1/availability").permitAll()
                         // Yönetici ve resepsiyon ekranlarının API'leri: rol kontrolü burada.
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/reception/**").hasAnyRole("RECEPTION", "ADMIN")
