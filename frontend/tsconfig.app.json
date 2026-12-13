@@ -1,0 +1,38 @@
+// =============================================================================
+// tsconfig.app.json — tarayıcı uygulamasının (src/) TypeScript ayarları
+// -----------------------------------------------------------------------------
+// Proje sözleşmesi 11.5: "strict TypeScript". Bu yüzden strict ve ek sıkı kurallar açık;
+// API'den gelen bir alanı yanlış adla okumak veya null olabilecek değeri kontrol etmeden
+// kullanmak DERLEME hatası olur (çalışma anında beyaz ekran yerine).
+// Derleme çıktısı üretmez (noEmit): JavaScript'i Vite üretir, tsc yalnızca tip denetler.
+// =============================================================================
+{
+  "compilerOptions": {
+    // Artımlı derleme bilgisini node_modules altına yazar (depoya girmez, .gitignore).
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
+    // Üretilecek JS sürümü ve kullanılabilecek standart kütüphaneler (DOM = tarayıcı API'leri).
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    // import.meta.env tiplerini (VITE_API_URL) Vite'ın istemci tip dosyasından alır.
+    "types": ["vite/client"],
+    "module": "ESNext",
+    // "bundler": import çözümlemesini Vite gibi bir paketleyicinin yaptığını varsayar.
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    // JSX'i React 19'un otomatik çalışma zamanıyla dönüştür (her dosyada "import React" gerekmez).
+    "jsx": "react-jsx",
+
+    // ---- Sıkı kurallar (strict TypeScript) ----
+    "strict": true,                         // null kontrolü, implicit any yasağı vb. hepsi
+    "noUnusedLocals": true,                 // kullanılmayan değişken = hata (ölü kod kalmasın)
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,     // switch'te break unutulursa hata
+    "noUncheckedIndexedAccess": true,       // dizi[i] her zaman "undefined olabilir" sayılır
+    "erasableSyntaxOnly": true,             // enum/namespace gibi çalışma kodu üreten TS sözdizimi yok
+    "noUncheckedSideEffectImports": true
+  },
+  "include": ["src"]
+}

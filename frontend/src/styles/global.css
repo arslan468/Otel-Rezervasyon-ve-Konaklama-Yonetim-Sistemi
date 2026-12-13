@@ -1,0 +1,49 @@
+/* =============================================================================
+   styles/global.css — sayfa geneli temel kurallar
+   -----------------------------------------------------------------------------
+   Tarayıcı varsayılanlarını sadeleştirir (box-sizing, kenar boşlukları), gövde yazı tipini
+   ve arka planı tokens.css değişkenlerinden ayarlar. main.tsx bu dosyayı bir kez içe aktarır.
+   ============================================================================= */
+@import "./tokens.css";
+
+/* Genişlik hesabına kenarlık ve iç boşluk dahil: width: 100% taşma yapmaz. */
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--color-navy);
+  background: var(--color-cream);
+}
+
+h1, h2, h3 { font-family: var(--font-serif); line-height: 1.2; margin: 0 0 var(--space-3); }
+h1 { font-size: clamp(1.75rem, 3vw + 1rem, 2.5rem); } /* ekran genişliğine göre akışkan boyut */
+h2 { font-size: 1.5rem; }
+h3 { font-size: 1.15rem; }
+p { margin: 0 0 var(--space-3); }
+
+a { color: var(--color-copper); }
+a:hover { color: var(--color-copper-dark); }
+
+img { max-width: 100%; display: block; }
+
+/* Klavyeyle gezinen kullanıcı odaklanılan öğeyi net görsün (erişilebilirlik). */
+:focus-visible { outline: 3px solid var(--color-copper); outline-offset: 2px; }
+
+/* Hareket azaltma tercihi: animasyonlar (spinner) neredeyse anında biter. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* Görünmez ama ekran okuyucunun okuduğu metin (ör. tablo başlığı açıklaması). */
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* Sayfa içeriğini ortalayan kap. */
+.container { width: 100%; max-width: var(--content-width); margin: 0 auto; padding: 0 var(--space-4); }

@@ -1,0 +1,54 @@
+/* =============================================================================
+   styles/tokens.css — tasarım belirteçleri (renk, yazı, boşluk) CSS değişkenleri
+   -----------------------------------------------------------------------------
+   NE YAPAR? Tüm renk ve ölçüler tek yerde :root değişkeni olarak tanımlanır; diğer CSS
+   dosyaları sabit değer yerine var(--color-navy) gibi bunları kullanır. Marka rengi
+   değişirse tek satır değişir.
+   PALET: lacivert (güven, otel kurumsallığı), krem (sıcak arka plan), bakır (vurgu, düğme).
+   Metin/arka plan çiftleri WCAG AA kontrast oranını (4.5:1) sağlayacak koyulukta seçildi.
+   NEDEN düz CSS? Sözleşme 11.5: ek CSS kütüphanesi yok; derslik projesinde her satırın
+   ne yaptığı açıklanabilir olsun.
+   ============================================================================= */
+:root {
+  /* Marka renkleri */
+  --color-navy: #1b2a41;        /* başlık, üst menü, ana metin */
+  --color-navy-soft: #2f4466;   /* ikincil metin, kenarlıklar üzerinde vurgu */
+  --color-cream: #f7f2e8;       /* sayfa arka planı */
+  --color-paper: #fffdf8;       /* kart arka planı */
+  --color-copper: #a5552a;      /* birincil düğme, bağlantı vurgusu (kremde 5.1:1 kontrast) */
+  --color-copper-dark: #84421f; /* düğme üzerine gelince */
+  --color-line: #e2d8c6;        /* ince ayırıcı çizgi, kart kenarı */
+  --color-muted: #5d6573;       /* açıklama metni */
+
+  /* Durum renkleri (rozet ve uyarı kutuları) */
+  --color-success: #2e6b45;
+  --color-success-bg: #e3f1e7;
+  --color-warning: #8a5a00;
+  --color-warning-bg: #fbf0d9;
+  --color-danger: #a12a2a;
+  --color-danger-bg: #f9e3e1;
+  --color-info: #1f4f8a;
+  --color-info-bg: #e2ecf8;
+
+  /* Yazı tipi: sistem yazı tipleri (indirme yok, Türkçe karakter desteği tam) */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-serif: Georgia, "Times New Roman", serif; /* başlıklarda otel havası için */
+
+  /* Boşluk ölçeği (4 px tabanlı) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Köşe yuvarlama ve gölge */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --shadow-card: 0 1px 2px rgb(27 42 65 / 6%), 0 4px 16px rgb(27 42 65 / 6%);
+
+  /* İçerik en fazla bu genişlikte; geniş ekranda satırlar okunur uzunlukta kalır */
+  --content-width: 1120px;
+}

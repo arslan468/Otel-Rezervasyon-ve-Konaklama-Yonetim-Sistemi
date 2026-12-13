@@ -1,0 +1,18 @@
+// =============================================================================
+// tsconfig.json — TypeScript "çözüm" dosyası (project references)
+// -----------------------------------------------------------------------------
+// NE YAPAR? Kendi başına derleme ayarı içermez; iki alt projeyi gösterir:
+//   - tsconfig.app.json  : tarayıcıda çalışan uygulama kodu (src/)
+//   - tsconfig.node.json : Node'da çalışan araç kodu (vite.config.ts)
+// NEDEN İKİ AYRI PROJE? Tarayıcı kodu DOM tiplerini (document, window) görür ama
+// Node API'lerini (process, fs) görmemelidir; vite.config.ts ise tam tersi. Ayrı
+// projeler, yanlış ortamın API'sinin yanlışlıkla kullanılmasını derleme anında yakalar.
+// BAĞLANTI: package.json "build" betiğindeki "tsc -b" bu dosyadan başlar.
+// =============================================================================
+{
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.app.json" },
+    { "path": "./tsconfig.node.json" }
+  ]
+}
