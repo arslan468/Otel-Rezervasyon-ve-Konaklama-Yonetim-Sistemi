@@ -1,0 +1,99 @@
+/* =============================================================================
+   styles/components.css — ortak bileşen ve yerleşim stilleri
+   -----------------------------------------------------------------------------
+   Sınıf adları BEM düzeninde: blok__öğe--durum (ör. .field__error, .btn--primary).
+   Her blok components/ altındaki aynı adlı React bileşenine karşılık gelir.
+   ============================================================================= */
+
+/* ---- Düğme (components/Button.tsx) ---- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  min-height: 44px;                 /* dokunmatik ekranda parmakla rahat tıklanacak yükseklik */
+  padding: 0 var(--space-5);
+  border: 1px solid transparent; border-radius: var(--radius-sm);
+  font: inherit; font-weight: 600; cursor: pointer; text-decoration: none;
+}
+.btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.btn--primary { background: var(--color-copper); color: #fff; }
+.btn--primary:hover:not(:disabled) { background: var(--color-copper-dark); color: #fff; }
+.btn--secondary { background: var(--color-paper); color: var(--color-navy); border-color: var(--color-line); }
+.btn--secondary:hover:not(:disabled) { border-color: var(--color-navy-soft); }
+.btn--ghost { background: transparent; color: inherit; }
+.btn--danger { background: var(--color-danger); color: #fff; }
+
+/* ---- Form alanı (components/FormField.tsx) ---- */
+.field { display: flex; flex-direction: column; gap: var(--space-1); }
+.field__label { font-weight: 600; font-size: 0.95rem; }
+.field__input {
+  min-height: 44px; padding: 0 var(--space-3);
+  border: 1px solid var(--color-line); border-radius: var(--radius-sm);
+  background: #fff; color: inherit; font: inherit;
+}
+.field--error .field__input { border-color: var(--color-danger); }
+.field__error { color: var(--color-danger); font-size: 0.875rem; margin: 0; }
+.field__hint { color: var(--color-muted); font-size: 0.875rem; margin: 0; }
+
+/* Formdaki alanları ızgarada dizer; dar ekranda tek sütuna iner. */
+.form-grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.form-actions { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; margin-top: var(--space-4); }
+
+/* ---- Kart ---- */
+.card {
+  background: var(--color-paper); border: 1px solid var(--color-line);
+  border-radius: var(--radius-md); box-shadow: var(--shadow-card); padding: var(--space-5);
+}
+.card-grid { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+
+/* ---- Para (components/Money.tsx): rakamlar aynı genişlikte, sütunlar hizalı ---- */
+.money { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ---- Durum rozeti (components/StatusBadge.tsx) ---- */
+.badge {
+  display: inline-block; padding: 2px var(--space-2); border-radius: 999px;
+  font-size: 0.8rem; font-weight: 600; background: var(--color-info-bg); color: var(--color-info);
+}
+.badge--confirmed, .badge--completed { background: var(--color-success-bg); color: var(--color-success); }
+.badge--pending, .badge--checked_in { background: var(--color-warning-bg); color: var(--color-warning); }
+.badge--cancelled, .badge--expired, .badge--no_show { background: var(--color-danger-bg); color: var(--color-danger); }
+
+/* ---- Uyarı kutusu (components/ErrorNotice.tsx) ---- */
+.notice { border-radius: var(--radius-md); padding: var(--space-4) var(--space-5); margin: var(--space-4) 0; }
+.notice--error { background: var(--color-danger-bg); color: var(--color-danger); }
+.notice--info { background: var(--color-info-bg); color: var(--color-info); }
+.notice__title { font-weight: 700; margin-bottom: var(--space-1); }
+.notice__meta { font-size: 0.8rem; opacity: 0.8; }
+
+/* ---- Yükleniyor (components/LoadingState.tsx) ---- */
+.loading { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-6) 0; color: var(--color-muted); }
+.spinner {
+  width: 20px; height: 20px; border-radius: 50%;
+  border: 3px solid var(--color-line); border-top-color: var(--color-copper);
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---- Boş durum (components/EmptyState.tsx) ---- */
+.empty { text-align: center; padding: var(--space-7) var(--space-4); color: var(--color-muted); }
+.empty__title { font-weight: 700; color: var(--color-navy); }
+
+/* ---- Genel yerleşim (layouts/PublicLayout.tsx) ---- */
+.layout { min-height: 100vh; display: flex; flex-direction: column; }
+.layout__main { flex: 1; padding: var(--space-6) 0 var(--space-7); }
+.site-header { background: var(--color-navy); color: #fff; }
+.site-header__inner { display: flex; align-items: center; gap: var(--space-5); min-height: 64px; flex-wrap: wrap; }
+.site-header__brand { color: #fff; font-family: var(--font-serif); font-size: 1.35rem; font-weight: 700; text-decoration: none; }
+.site-header__nav { display: flex; gap: var(--space-4); flex: 1; }
+.site-header__nav a, .site-header__account a { color: #e9e2d3; text-decoration: none; font-weight: 500; }
+.site-header__nav a[aria-current="page"] { color: #fff; border-bottom: 2px solid var(--color-copper); }
+.site-header__account { display: flex; align-items: center; gap: var(--space-3); }
+.site-header__account .btn--ghost { color: #e9e2d3; min-height: 36px; padding: 0 var(--space-3); }
+.site-footer { border-top: 1px solid var(--color-line); padding: var(--space-5) 0; color: var(--color-muted); font-size: 0.9rem; }
+
+/* Dar ekranda (telefon) menü öğeleri alt satıra iner. */
+@media (max-width: 640px) {
+  .site-header__nav { order: 3; flex-basis: 100%; padding-bottom: var(--space-3); }
+}
+
+/* Sayfa başlığı bloğu */
+.page-header { margin-bottom: var(--space-5); }
+.page-header p { color: var(--color-muted); }

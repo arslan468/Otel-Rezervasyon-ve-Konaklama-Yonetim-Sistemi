@@ -224,3 +224,25 @@ Her gün iki commit'ten sonra güncellenir. "Nasıl anlatırım" kısmı sunum h
 - İşlem geçmişine kim yazar? Yalnızca trigger'lar. Uygulamanın audit tablosuna yazma/silme yolu yok.
 
 **Sıradaki ilk komut (Gün 13):** `cd frontend && npm ci && npm run dev` (frontend iskeleti 13. günde kurulacak).
+
+## Gün 13 — 13 Aralık 2026 (takvim 5 gün önde; frontend başladı)
+
+**Alp:** Frontend altyapısı (`frontend/`): React 19 + Vite 8 + TypeScript 7 (strict) + React Router 8, Node 24. Tek HTTP kapısı `api/client.ts` (Bearer token, tipli `ApiError`, 401'de oturumu kapatma), backend DTO'larının tipleri (`api/types.ts`), `useApi` kancası (yükleniyor / hata / başarılı), oturum (`auth/AuthProvider.tsx`: sessionStorage + `/auth/me` doğrulaması + süre dolunca çıkış), rol korumalı yönlendirme (`RequireRole`), ortak bileşenler, tasarım belirteçleri, CI'da `frontend` işi.
+
+**Efe:** Herkese açık sayfalar: ana sayfa (otel listesi), otel ayrıntısı (olanaklar, oda tipleri), müsaitlik arama (değerler adres çubuğunda, gece gece fiyat dökümü), giriş ve misafir kayıt formları. `docs/deploy.md` 7. adım: Cloudflare Pages ayarları.
+
+**Kontrol:** `npm run build` (tsc -b + vite build) temiz. Sayfalar tarayıcıda sahte API yanıtlarıyla denendi (yalnız yerel kontrol; uygulamada sahte veri yok): liste, ayrıntı, arama sonucu, `/account` → `/login?next=` yönlendirmesi, 401 mesajı, kayıt formu alan hataları, 404, telefon genişliği.
+
+**Yerelde çalıştırma:** backend `localhost:8080`'de açıkken `cd frontend && npm ci && npm run dev` → `http://localhost:5173`. Vite `/api` isteklerini backend'e iletir; CORS gerekmez.
+
+**Nasıl anlatırım:**
+- Token nerede saklanıyor, neden? `sessionStorage`: sekme kapanınca silinir, ortak bilgisayarda oturum kalmaz. Bitiş zamanı da saklanır; süresi geçmiş token gönderilmez, süre dolunca otomatik çıkış yapılır.
+- Biri tarayıcıda `RequireRole`'ü atlatırsa? Sadece ekranı görür, veri göremez. Asıl kontrol backend'de: `SecurityConfig` her istekte JWT'deki rolü yeniden denetler, 403 döner.
+- Para neden string? `DECIMAL(12,2)` değeri JavaScript number'a çevrilirse 0,1 + 0,2 gibi yuvarlama hataları olur. Ekran tutarı hiç hesaplamaz, yalnız metni "1.250,00 ₺" biçimine sokar (`api/format.ts`).
+- Müsaitlik formundaki kontroller neden iki yerde? Ekrandaki kontrol kullanıcıya anında mesaj vermek için; asıl kural `usp_find_available_rooms` içinde (geçmiş tarih yok, en fazla 30 gece). Ekran atlatılsa bile prosedür THROW eder.
+- Kullanıcı istek sürerken başka otele geçerse? `useApi` eski isteği `AbortController` ile iptal eder; geç gelen eski yanıt yeni sayfanın verisini ezmez.
+- Girişte "e-posta mı yanlış parola mı" neden söylenmiyor? Hangi e-postaların kayıtlı olduğu dışarıdan öğrenilemesin diye.
+- `?next=` ile açık yönlendirme olur mu? Hayır. Yalnız `/` ile başlayan site içi yollar kabul edilir; `//site.com` reddedilir (`safeNextPath`).
+- Sayfa yenilenince Cloudflare neden 404 vermiyor? `public/_redirects` her yolu `index.html`'e yönlendiriyor; hangi sayfanın açılacağına React Router karar veriyor.
+
+**Sıradaki ilk komut (Gün 14):** `cd frontend && npm ci && npm run build`, ardından misafir rezervasyon/ödeme/rezervasyonlarım ekranları (Alp) ve resepsiyon ekranları (Efe).

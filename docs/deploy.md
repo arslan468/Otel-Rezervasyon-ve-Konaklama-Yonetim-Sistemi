@@ -1,6 +1,6 @@
 # Canlıya alma: Alp'in Mac'i + Docker + Cloudflare Tunnel
 
-Bu rehber, backend ile SQL Server'ı Alp'in Mac'inde Docker'da çalıştırıp `api.otel.<alan-adı>` adresiyle internete açmayı anlatıyor. Frontend Cloudflare Pages'te `otel.<alan-adı>` adresinde yayınlanacak (13. gün).
+Bu rehber, backend ile SQL Server'ı Alp'in Mac'inde Docker'da çalıştırıp `api.otel.<alan-adı>` adresiyle internete açmayı anlatıyor. Frontend Cloudflare Pages'te `otel.<alan-adı>` adresinde yayınlanır (7. adım).
 
 ```
 Tarayıcı ──HTTPS──> Cloudflare ──(Tunnel)──> cloudflared ──> backend:8080 ──> sqlserver:1433
@@ -85,6 +85,28 @@ docker compose ps
 curl http://localhost:8080/api/v1/health                 # {"status":"UP"}
 curl https://api.otel.<alan-adı>/api/v1/health           # aynı yanıt, internetten
 ```
+
+## 7. Frontend: Cloudflare Pages
+
+Frontend statik dosyadır (`frontend/dist`), Mac'te çalışmaz; Cloudflare Pages GitHub'daki `main` dalından kendisi derler.
+
+1. Cloudflare paneli > Workers & Pages > Create > Pages > **Connect to Git** > bu depo.
+2. Derleme ayarları:
+
+   | Ayar | Değer |
+   | --- | --- |
+   | Production branch | `main` |
+   | Root directory | `frontend` |
+   | Build command | `npm ci && npm run build` |
+   | Build output directory | `dist` |
+   | Ortam değişkeni `NODE_VERSION` | `24` |
+   | Ortam değişkeni `VITE_API_URL` | `https://api.otel.<alan-adı>` (sonunda `/` yok) |
+
+3. Custom domains > `otel.<alan-adı>` ekle (alan adı Cloudflare'de olduğu için DNS kaydını kendisi açar).
+4. Mac'teki `.env` içinde `FRONTEND_ORIGIN=https://otel.<alan-adı>` olmalı; yoksa backend CORS ile tarayıcı isteklerini reddeder. Değiştirince `docker compose --profile tunnel up -d backend`.
+5. Kontrol: `https://otel.<alan-adı>` açılınca 4 otel listelenmeli; `https://otel.<alan-adı>/hotels/1` sayfası yenilendiğinde 404 değil otel sayfası gelmeli (`frontend/public/_redirects`).
+
+`VITE_API_URL` derleme anında JS'ye gömülür ve herkese görünür; buraya gizli bilgi yazılmaz.
 
 ## Günlük işletim
 

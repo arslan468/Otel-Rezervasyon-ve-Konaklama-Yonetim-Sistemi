@@ -2,12 +2,15 @@
 # CI (Sürekli Entegrasyon) — GitHub Actions
 # ------------------------------------------------------------------------------
 # NE YAPAR?
-#   main'e her push'ta ve her pull request'te iki iş paralel çalışır:
+#   main'e her push'ta ve her pull request'te dört iş paralel çalışır (docker işi 6. gün,
+#   frontend işi 13. gün eklendi; ayrıntı aşağıda her işin başında):
 #     1) backend  : Spring Boot projesini derler ve birim testlerini koşar.
 #     2) database : Gerçek bir SQL Server 2022 konteyneri açar; scripts/migrate.py ile
 #                   veritabanını sıfırdan kurar, migration'ları İKİ KEZ çalıştırır
 #                   (ikincide hepsi "atlandı" olmalı = tekrar çalıştırılabilirlik kanıtı),
 #                   örnek veriyi yükler ve database/tests altındaki SQL testlerini koşar.
+#     3) docker   : backend Docker imajını derler, docker-compose.yml'yi doğrular.
+#     4) frontend : React uygulamasını sıkı TypeScript denetimiyle derler (npm run build).
 #   PR sayfasında yeşil tik görünmesi, kodun derlendiğini ve trigger/prosedür/kısıtların
 #   gerçek veritabanı motorunda doğrulandığını gösterir.
 #
@@ -111,3 +114,27 @@ jobs:
         run: MSSQL_SA_PASSWORD=dummy DB_PASSWORD=dummy JWT_SECRET_BASE64=dummy docker compose --profile tunnel config -q
       - name: Backend imajını derle
         run: docker build -t otel-backend:ci backend
+
+  # ---------------------------------------------------------------------------
+  # 4) Frontend: React + TypeScript uygulaması derlenebiliyor mu? (13. gün eklendi)
+  #    "npm run build" önce "tsc -b" ile sıkı tip denetimi yapar: backend DTO'su ile
+  #    api/types.ts uyumsuzsa veya null kontrolü unutulmuşsa iş kırmızı olur. Sonra Vite
+  #    dist/ klasörünü üretir; Cloudflare Pages'in yükleyeceği çıktı tam olarak budur.
+  # ---------------------------------------------------------------------------
+  frontend:
+    name: Frontend tip denetimi ve derleme
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.nvmrc            # Node 24 (sözleşme 11.5)
+          cache: npm                                    # ~/.npm önbelleği, sonraki koşular hızlanır
+          cache-dependency-path: frontend/package-lock.json
+      - name: Bağımlılıkları kilit dosyasından kur
+        run: npm ci                  # package-lock.json'daki sürümlerin AYNISI; "bende çalışıyordu" sorunu olmaz
+      - name: Tip denetimi ve üretim derlemesi
+        run: npm run build

@@ -1,0 +1,5 @@
+# Cloudflare Pages yönlendirme kuralı (SPA = tek sayfalı uygulama için şart).
+# Kullanıcı tarayıcıya doğrudan /hotels/2 yazarsa sunucuda böyle bir dosya yoktur; bu kural
+# her yolu index.html'e 200 koduyla yönlendirir, React Router adresi okuyup doğru sayfayı çizer.
+# Bu kural olmasa sayfa yenilendiğinde 404 alınırdı. Vite build bu dosyayı dist/'e kopyalar.
+/*    /index.html   200

@@ -1,0 +1,21 @@
+<!doctype html>
+<!--
+  index.html — uygulamanın tek HTML sayfası (SPA giriş noktası)
+  Tarayıcı önce bu dosyayı indirir; içindeki <div id="root"> boş bir kaptır. src/main.tsx
+  React'i bu kaba bağlar ve tüm sayfaları JavaScript ile çizer. lang="tr": ekran okuyucular
+  ve tarayıcı yazım denetimi Türkçe davranır (arayüz dili Türkçe, sözleşme 11.5).
+-->
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- Mobilde sayfanın cihaz genişliğinde açılması için (duyarlı tasarım şartı). -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Anadolu Hotels: 4 otelde online rezervasyon ve konaklama yönetimi" />
+    <title>Anadolu Hotels</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <!-- type="module": modern ES modülü; Vite derlemede bu yolu hash'li dosya adıyla değiştirir. -->
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
