@@ -178,3 +178,31 @@ Her gün iki commit'ten sonra güncellenir. "Nasıl anlatırım" kısmı sunum h
 - Ödeme süresi dolarsa? Procedure 51002 fırlatır, API 410 `HOLD_EXPIRED` döner; frontend "süre doldu, yeniden ara" ekranını gösterir.
 
 **Sıradaki ilk komut (Gün 11):** `./mvnw -B verify`, ardından resepsiyon uçları (check-in, ek hizmet, hesap, check-out, temizlik, günlük giriş/çıkış listesi, oda durumu) ve yönetici rapor uçları.
+
+## Gün 11 — 13 Aralık 2026 (takvim 4 gün önde)
+
+**Alp:** Resepsiyon uçları (`ReceptionController`, `ReceptionService`, `ReceptionRepository`, `ReceptionDtos`):
+`GET /reception/events` (bugünün girişleri/çıkışları), `GET /reception/rooms` (oda panosu), `GET /reception/extra-services`, `POST /reception/reservations/{id}/check-in` (201), `POST /reception/reservations/{id}/no-show`, `POST /reception/stays/{id}/services` (201), `POST /reception/stay-services/{id}/void`, `GET /reception/stays/{id}/bill`, `POST /reception/stays/{id}/check-out`. Ödeme parçası JSON'u `PaymentPartsJson`'a taşındı (ödeme ve check-out ortak).
+
+**Efe:** Yönetici raporları (`AdminReportController`: `GET /admin/reports/period`, `GET /admin/reports/monthly`), `ProcedureExecutor.queryProcedureSets` (çoklu sonuç kümesi), temizlik işleri (`CleaningController`: `GET /reception/cleaning-tasks`, `GET /reception/housekeepers`, `POST /reception/cleaning-tasks/{id}/start`, `/complete`), konaklayan kişiler (`PUT /reservations/{id}/occupants`).
+
+**Testler:** Backend 84 test (23 yeni).
+
+**Resepsiyon akışı (Postman / frontend):**
+1. `GET /reception/events` → bugünkü girişlerden rezervasyon seç
+2. `PUT /reservations/{id}/occupants` → kimlik bilgileri
+3. `POST /reception/reservations/{id}/check-in` → `stayId`, oda OCCUPIED
+4. `POST /reception/stays/{stayId}/services` `{"extraServiceId":3,"quantity":2}`
+5. `GET /reception/stays/{stayId}/bill` → `balanceAmount`
+6. `POST /reception/stays/{stayId}/check-out` `{"lateCheckout":false,"idempotencyKey":"<uuid>","parts":[{"methodCode":"CARD","amount":"<balance>"}]}` → COMPLETED, oda CLEANING
+7. `GET /reception/cleaning-tasks` → `POST .../start` `{"assignedStaffId":..,"version":".."}` → `POST .../complete` → oda AVAILABLE
+
+**Nasıl anlatırım:**
+- Resepsiyon başka otelin odalarını görebilir mi? Hayır. Resepsiyon her zaman kendi otelinde çalışır; başka otel isterse 403, başka otelin konaklamasına 404. Yönetici hangi oteli istediğini `hotelId` ile söyler.
+- Hesaptaki bakiye ile check-out'un beklediği tutar nasıl hep aynı? İkisi de `fn_stay_bill` fonksiyonundan geliyor; Java toplamı kendisi hesaplamıyor.
+- Raporun üç parçası tek çağrıda nasıl geliyor? `usp_report_period` üç SELECT döndürüyor; JDBC'de `getMoreResults()` ile sırayla okunuyor.
+- İki resepsiyonist aynı temizlik işini aynı anda güncellerse? `row_version` (rowversion) ile iyimser kilitleme: UPDATE `WHERE row_version = ?` ile yapılır, ikinci kişi 409 VERSION_CONFLICT alır.
+- Temizlik işi neden elle açılmıyor? Check-out trigger'ı açıyor; bir odada aynı anda tek açık iş olabilir (filtreli unique indeks).
+- Konaklayan kişi eklerken aynı kişi iki kez kaydedilir mi? Hayır. Kimlik belgesi (tip + ülke + numara) tekil; varsa mevcut misafir kaydı kullanılıyor.
+
+**Sıradaki ilk komut (Gün 12):** `./mvnw -B verify`, ardından frontend iskeleti (React + Vite), giriş ekranı ve otel/müsaitlik sayfaları.

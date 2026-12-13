@@ -53,3 +53,10 @@
 | 2026-12-12 | `idempotencyKey` istekte zorunlu ama şimdilik yalnızca log'a yazılır; çift işlem koruması `UNIQUE(reservation_id, operation_type)` ve procedure'ün tekrar çağrıda ilk sonucu dönmesi. Sözleşmedeki `idempotency_key`/`request_hash` sütunları V002'de yok. | Aynı rezervasyonda tek oda ödemesi / tek iptal kuralı bu kısıtla zaten garanti. | API, DB |
 | 2026-12-12 | Misafir görünümünde `roomNumber` alanı JSON'a hiç yazılmaz (`@JsonInclude(NON_NULL)`); personel görür. | Sözleşme 9.3; oda bazlı doluluk bilgisi sızmasın. | API |
 | 2026-12-12 | `GET /me/**` yalnız GUEST (URL kuralı, `SecurityConfig`). | Reddedilen istek aynı JSON 403 biçiminde dönsün. | API |
+| 2026-12-13 | Resepsiyon otel kapsamı: RECEPTION kendi oteli (başka otel 403), ADMIN `hotelId` zorunlu (400). Kayıt düzeyinde (konaklama, hizmet, temizlik işi) başka otel 404. | Tek listede oteller karışmasın; IDOR önlemi. | API |
+| 2026-12-13 | Hesap toplamları yalnız `fn_stay_bill`'den; Java satırları gösterir, toplamı yeniden hesaplamaz. | Ekran bakiyesi = check-out procedure'ünün beklediği bakiye. | API |
+| 2026-12-13 | Check-out tekrarında ikinci tahsilat yok: konaklama kapalı olduğundan procedure 51003 → 409 INVALID_STATUS. | Ayrı idempotency tablosu gerekmez. | API |
+| 2026-12-13 | Çoklu sonuç kümesi `ProcedureExecutor.queryProcedureSets` ile (rapor procedure'ü 3 SELECT). | Tek çağrı, tek transaction görüntüsü. | API |
+| 2026-12-13 | Dönem raporunda `monthlySeries` yok; grafik `GET /admin/reports/monthly` ile ayrı çekilir. `topServices` id yerine `serviceCode` taşır. | `fn_report_top_services` kod döndürüyor; aylık seri zaten ayrı uçta. | API, frontend |
+| 2026-12-13 | Temizlik işi durum geçişleri procedure değil `row_version` koşullu UPDATE; kurallar CHECK + V008 trigger'ında. 0 satırda sebep tekrar okunarak ayrılır (VERSION_CONFLICT / INVALID_STATUS). | Kural zaten veritabanında; iyimser kilitleme. | API, DB |
+| 2026-12-13 | Konaklayanlar `@Transactional` + UPDLOCK ile Java'da; belgeyle bulunan misafir kaydı değiştirilmez, yoksa eklenir. Önce bütün liste doğrulanır, sonra yazılır. | Tek tablo, basit kural; başkasının misafir kaydı formdan düzenlenemesin. | API |

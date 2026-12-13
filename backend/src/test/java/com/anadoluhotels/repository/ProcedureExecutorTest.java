@@ -112,4 +112,31 @@ class ProcedureExecutorTest {
         assertThatThrownBy(() -> ProcedureExecutor.buildExec("dbo.usp_find_available_rooms", bad))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    /**
+     * Çoklu sonuç kümesi (usp_report_period gibi): araya giren "satır sayısı" sonucu atlanır,
+     * her küme kendi eşleyicisiyle okunur; procedure eksik küme döndürürse boş liste eklenir.
+     */
+    @Test
+    void readsMultipleResultSetsAndSkipsUpdateCounts() throws SQLException {
+        ResultSet second = mock(ResultSet.class);
+        // execute: 1. küme; getMoreResults: önce satır sayısı (false), sonra 2. küme (true), sonra son (false)
+        when(procPs.execute()).thenReturn(true);
+        when(procPs.getResultSet()).thenReturn(rs, second);
+        when(procPs.getMoreResults()).thenReturn(false, true, false);
+        when(procPs.getUpdateCount()).thenReturn(3, -1);
+        when(rs.next()).thenReturn(true, false);
+        when(rs.getInt("a")).thenReturn(7);
+        when(second.next()).thenReturn(true, true, false);
+        when(second.getString("b")).thenReturn("x", "y");
+
+        List<List<?>> sets = executor.queryProcedureSets(42, "dbo.usp_find_available_rooms", params(),
+                List.of((r, i) -> r.getInt("a"), (r, i) -> r.getString("b"), (r, i) -> r.getString("c")));
+
+        assertThat(sets).hasSize(3);
+        assertThat(sets.get(0)).isEqualTo(List.of(7));
+        assertThat(sets.get(1)).isEqualTo(List.of("x", "y"));
+        assertThat(sets.get(2)).isEmpty();      // procedure 3. kümeyi döndürmedi
+        verify(clearPs).execute();
+    }
 }
