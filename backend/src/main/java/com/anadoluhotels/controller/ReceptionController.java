@@ -1,7 +1,9 @@
 package com.anadoluhotels.controller;
 
+import java.time.LocalDate;
 import java.util.List;
 
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -12,6 +14,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.anadoluhotels.common.DomainEnums.ReservationStatus;
+import com.anadoluhotels.common.PageResponse;
 import com.anadoluhotels.dto.ReceptionDtos.AddServiceRequest;
 import com.anadoluhotels.dto.ReceptionDtos.BillResponse;
 import com.anadoluhotels.dto.ReceptionDtos.CheckoutRequest;
@@ -23,6 +27,7 @@ import com.anadoluhotels.dto.ReceptionDtos.RoomStatusResponse;
 import com.anadoluhotels.dto.ReceptionDtos.StayResponse;
 import com.anadoluhotels.dto.ReceptionDtos.StayServiceResponse;
 import com.anadoluhotels.dto.ReservationDtos.ReservationResponse;
+import com.anadoluhotels.dto.ReservationDtos.ReservationSummary;
 import com.anadoluhotels.security.CurrentUserService;
 import com.anadoluhotels.service.ReceptionService;
 
@@ -35,6 +40,7 @@ import jakarta.validation.Valid;
  *   GET  /reception/events?hotelId=                     : bugünün girişleri/çıkışları (V009 view)
  *   GET  /reception/rooms?hotelId=                      : oda panosu (V009 view)
  *   GET  /reception/extra-services?hotelId=             : hizmet ekleme formu seçenekleri
+ *   GET  /reception/reservations?hotelId=&code=&status=&fromDate=&toDate=&page=&size= : arama (sayfalı)
  *   POST /reception/reservations/{id}/check-in          : 201 StayResponse (V007 usp_check_in)
  *   POST /reception/reservations/{id}/no-show           : ReservationResponse (V006 usp_mark_no_show)
  *   POST /reception/stays/{id}/services                 : 201 StayServiceResponse (V007 usp_add_stay_service)
@@ -72,6 +78,18 @@ public class ReceptionController {
     @GetMapping("/extra-services")
     public List<ExtraServiceOption> extraServices(@RequestParam(required = false) Integer hotelId) {
         return reception.extraServices(currentUser.require(), hotelId);
+    }
+
+    @GetMapping("/reservations")
+    public PageResponse<ReservationSummary> search(
+            @RequestParam(required = false) Integer hotelId,
+            @RequestParam(required = false) String code,
+            @RequestParam(required = false) ReservationStatus status,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return reception.searchReservations(currentUser.require(), hotelId, code, status, fromDate, toDate, page, size);
     }
 
     @PostMapping("/reservations/{id}/check-in")

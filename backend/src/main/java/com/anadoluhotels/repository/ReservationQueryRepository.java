@@ -7,6 +7,7 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -178,6 +179,62 @@ public class ReservationQueryRepository {
         Long n = jdbc.queryForObject("SELECT COUNT(*) FROM dbo.reservations AS r WHERE r.booker_guest_id = ? "
                 + scopeFilter(scope), Long.class, guestId);
         return n == null ? 0 : n;
+    }
+
+    /**
+     * Resepsiyon arama listesi: bir otelin rezervasyonları, isteğe bağlı filtrelerle, sayfalı.
+     *   code   : rezervasyon kodu ile başlayan (LIKE 'AH-12%'); kodun başından arandığı için
+     *            UQ_reservations_code indeksi seek yapabilir.
+     *   status : tek durum (enum: kullanıcı girdisi değil, sabit kümeden).
+     *   from/to: giriş tarihi aralığı [from, to].
+     * Filtreler SQL metnine yalnızca "AND ... = ?" kalıbı olarak eklenir; değerler hep "?" ile bağlanır.
+     */
+    public List<ReservationSummary> hotelReservations(HotelSearch q, int page, int size) {
+        List<Object> args = new ArrayList<>();
+        String where = hotelSearchWhere(q, args);
+        args.add(page * size);
+        args.add(size);
+        return jdbc.query("SELECT r.id, r.reservation_code, rt.hotel_id, h.name AS hotel_name, "
+                + "rt.name AS room_type_name, r.check_in_date, r.check_out_date, r.party_size, r.status, "
+                + "(SELECT SUM(n.unit_price) FROM dbo.reservation_nights AS n WHERE n.reservation_id = r.id) AS room_amount "
+                + FROM_CHAIN + where + "ORDER BY r.check_in_date DESC, r.id DESC OFFSET ? ROWS FETCH NEXT ? ROWS ONLY",
+                ReservationQueryRepository::summary, args.toArray());
+    }
+
+    public long countHotelReservations(HotelSearch q) {
+        List<Object> args = new ArrayList<>();
+        String where = hotelSearchWhere(q, args);
+        Long n = jdbc.queryForObject("SELECT COUNT(*) " + FROM_CHAIN + where, Long.class, args.toArray());
+        return n == null ? 0 : n;
+    }
+
+    /** Resepsiyon arama ölçütleri. hotelId zorunlu, diğerleri null olabilir. */
+    public record HotelSearch(int hotelId, String codePrefix, ReservationStatus status, LocalDate from, LocalDate to) {
+    }
+
+    /** WHERE metnini kurar ve değerleri args'a ekler. Paket içi: testte metin ve değerler kontrol edilir. */
+    static String hotelSearchWhere(HotelSearch q, List<Object> args) {
+        StringBuilder w = new StringBuilder("WHERE rt.hotel_id = ? ");
+        args.add(q.hotelId());
+        if (q.codePrefix() != null && !q.codePrefix().isBlank()) {
+            // LIKE özel karakterleri (% _ [) kaçışlanır: kullanıcı "%" yazarsa tüm tabloyu taramasın.
+            String safe = q.codePrefix().strip().replace("[", "[[]").replace("%", "[%]").replace("_", "[_]");
+            w.append("AND r.reservation_code LIKE ? ");
+            args.add(safe + "%");
+        }
+        if (q.status() != null) {
+            w.append("AND r.status = ? ");
+            args.add(q.status().name());
+        }
+        if (q.from() != null) {
+            w.append("AND r.check_in_date >= ? ");
+            args.add(Date.valueOf(q.from()));
+        }
+        if (q.to() != null) {
+            w.append("AND r.check_in_date <= ? ");
+            args.add(Date.valueOf(q.to()));
+        }
+        return w.toString();
     }
 
     public List<PaymentMethodResponse> activePaymentMethods() {
