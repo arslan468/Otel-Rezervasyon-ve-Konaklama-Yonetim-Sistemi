@@ -1,5 +1,6 @@
 package com.anadoluhotels.service;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import org.slf4j.Logger;
@@ -19,8 +20,12 @@ import com.anadoluhotels.dto.ReceptionDtos.ExtraServiceOption;
 import com.anadoluhotels.dto.ReceptionDtos.RoomStatusResponse;
 import com.anadoluhotels.dto.ReceptionDtos.StayResponse;
 import com.anadoluhotels.dto.ReceptionDtos.StayServiceResponse;
+import com.anadoluhotels.common.PageResponse;
 import com.anadoluhotels.dto.ReservationDtos.ReservationResponse;
+import com.anadoluhotels.dto.ReservationDtos.ReservationSummary;
 import com.anadoluhotels.repository.ReceptionRepository;
+import com.anadoluhotels.repository.ReservationQueryRepository;
+import com.anadoluhotels.repository.ReservationQueryRepository.HotelSearch;
 import com.anadoluhotels.security.UserAccount;
 
 /**
@@ -50,11 +55,14 @@ public class ReceptionService {
     private final ReceptionRepository reception;
     private final ReservationService reservations;
     private final PaymentPartsJson partsJson;
+    private final ReservationQueryRepository reservationQueries;
 
-    public ReceptionService(ReceptionRepository reception, ReservationService reservations, PaymentPartsJson partsJson) {
+    public ReceptionService(ReceptionRepository reception, ReservationService reservations, PaymentPartsJson partsJson,
+                            ReservationQueryRepository reservationQueries) {
         this.reception = reception;
         this.reservations = reservations;
         this.partsJson = partsJson;
+        this.reservationQueries = reservationQueries;
     }
 
     public List<EventResponse> todayEvents(UserAccount actor, Integer hotelId) {
@@ -67,6 +75,25 @@ public class ReceptionService {
 
     public List<ExtraServiceOption> extraServices(UserAccount actor, Integer hotelId) {
         return reception.extraServices(resolveHotel(actor, hotelId));
+    }
+
+    /**
+     * Resepsiyon rezervasyon arama (kod / durum / giriş tarihi aralığı), sayfalı.
+     * Otel kapsamı diğer resepsiyon uçlarıyla aynı (resolveHotel); boyut üst sınırı 50.
+     */
+    public PageResponse<ReservationSummary> searchReservations(UserAccount actor, Integer hotelId, String code,
+                                                               ReservationStatus status, LocalDate from, LocalDate to,
+                                                               int page, int size) {
+        if (page < 0 || size < 1 || size > ReservationService.MAX_PAGE_SIZE) {
+            throw DomainException.badRequest("VALIDATION_ERROR",
+                    "Sayfa 0 veya büyük, boyut 1.." + ReservationService.MAX_PAGE_SIZE + " olmalıdır.");
+        }
+        if (from != null && to != null && to.isBefore(from)) {
+            throw DomainException.badRequest("INVALID_DATE_RANGE", "Bitiş tarihi başlangıçtan önce olamaz.");
+        }
+        HotelSearch q = new HotelSearch(resolveHotel(actor, hotelId), code, status, from, to);
+        return new PageResponse<>(reservationQueries.hotelReservations(q, page, size), page, size,
+                reservationQueries.countHotelReservations(q));
     }
 
     /** Check-in: önce rezervasyon görünür mü (404), sonra procedure; yanıt yeni konaklama kaydı. */

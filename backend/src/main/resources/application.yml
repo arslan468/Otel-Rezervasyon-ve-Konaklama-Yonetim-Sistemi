@@ -63,6 +63,8 @@ app:
   # Demo giriş hesaplarının ortak parolası (yalnızca "demo" profili; DemoAccountInitializer).
   # Boşsa demo hesapları oluşturulmaz. Parola log'a yazılmaz, veritabanına BCrypt hash'i girer.
   demo-password: ${DEMO_PASSWORD:}
+  jobs:
+    enabled: ${JOBS_ENABLED:true}                             # Süre dolumu işi (ReservationExpiryJob); false ile kapanır.
 
 management:
   endpoints:

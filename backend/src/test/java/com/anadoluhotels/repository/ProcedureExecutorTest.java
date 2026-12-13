@@ -77,6 +77,7 @@ class ProcedureExecutorTest {
         assertThat(rooms).containsExactly(10, 11);
         InOrder order = inOrder(setPs, procPs, clearPs);
         order.verify(setPs).setInt(1, 42);      // actor = giriş yapan kullanıcı
+        order.verify(setPs).setString(2, "API"); // kaynak: HTTP isteği
         order.verify(setPs).execute();
         order.verify(procPs).setObject(1, 1);   // @HotelId
         order.verify(procPs).setObject(2, 2);   // @PartySize

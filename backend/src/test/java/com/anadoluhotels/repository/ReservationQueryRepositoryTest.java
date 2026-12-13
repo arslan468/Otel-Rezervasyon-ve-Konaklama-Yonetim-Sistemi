@@ -55,4 +55,23 @@ class ReservationQueryRepositoryTest {
         assertThat(ReservationQueryRepository.version(new byte[] {0, 0, 0, 0, 0, 0, 0x07, (byte) 0xD1}))
                 .isEqualTo("00000000000007D1");
     }
+
+    /** Resepsiyon araması: filtreler yalnızca verildiğinde eklenir, LIKE özel karakterleri kaçışlanır. */
+    @Test
+    void hotelSearchBuildsOnlyGivenFilters() {
+        java.util.List<Object> args = new java.util.ArrayList<>();
+        assertThat(ReservationQueryRepository.hotelSearchWhere(
+                new ReservationQueryRepository.HotelSearch(1, null, null, null, null), args))
+                .isEqualTo("WHERE rt.hotel_id = ? ");
+        assertThat(args).containsExactly(1);
+
+        args.clear();
+        String w = ReservationQueryRepository.hotelSearchWhere(new ReservationQueryRepository.HotelSearch(2, " ah-1%_ ",
+                com.anadoluhotels.common.DomainEnums.ReservationStatus.CONFIRMED,
+                java.time.LocalDate.of(2026, 12, 1), java.time.LocalDate.of(2026, 12, 31)), args);
+        assertThat(w).contains("LIKE ?").contains("r.status = ?").contains(">= ?").contains("<= ?");
+        assertThat(args.get(1)).isEqualTo("ah-1[%][_]%");   // kullanıcının % ve _ karakterleri düz metin
+        assertThat(args.get(2)).isEqualTo("CONFIRMED");
+        assertThat(args).hasSize(5);
+    }
 }

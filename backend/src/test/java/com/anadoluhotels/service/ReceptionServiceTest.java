@@ -28,6 +28,7 @@ import com.anadoluhotels.dto.ReceptionDtos.CheckoutRequest;
 import com.anadoluhotels.dto.ReceptionDtos.CheckoutResult;
 import com.anadoluhotels.dto.ReceptionDtos.StayResponse;
 import com.anadoluhotels.repository.ReceptionRepository;
+import com.anadoluhotels.repository.ReservationQueryRepository;
 import com.anadoluhotels.security.UserAccount;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -48,8 +49,9 @@ class ReceptionServiceTest {
 
     private final ReceptionRepository repo = mock(ReceptionRepository.class);
     private final ReservationService reservations = mock(ReservationService.class);
+    private final ReservationQueryRepository queries = mock(ReservationQueryRepository.class);
     private final ReceptionService service = new ReceptionService(repo, reservations,
-            new PaymentPartsJson(JsonMapper.builder().build()));
+            new PaymentPartsJson(JsonMapper.builder().build()), queries);
 
     private final UserAccount reception = new UserAccount(7, "r@test.local", "h", Role.RECEPTION, true, null, 3, 1, "Resepsiyon");
     private final UserAccount admin = new UserAccount(9, "y@test.local", "h", Role.ADMIN, true, null, 1, null, "Yönetici");
