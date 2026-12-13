@@ -1,0 +1,89 @@
+# ==============================================================================
+# DEPLOY (Canlıya alma) — Alp'in Mac'indeki self-hosted GitHub runner ile
+# ------------------------------------------------------------------------------
+# NE YAPAR?
+#   main'e merge edilen her değişiklikten sonra (CI yeşilse) Mac'teki sunucu klasöründe:
+#     1) git ile main'in son hâline geçer,
+#     2) yeni migration'ları uygular (scripts/migrate.py migrate; daha önce uygulananlar atlanır),
+#     3) backend imajını yeniden derleyip konteyneri yeniler (docker compose up -d --build),
+#     4) /api/v1/health 200 dönene kadar bekler; dönmezse iş KIRMIZI olur ve log basılır.
+#
+# NEDEN runner'ın kendi çalışma klasörü değil DEPLOY_DIR?
+#   docker compose, volume adlarını klasör adından türetir (proje adı). Her seferinde başka bir
+#   klasörde çalışsaydık SQL Server verisi yeni ve BOŞ bir volume'a giderdi. Bu yüzden deploy hep
+#   aynı klasörde (Mac'teki kalıcı klon, ör. ~/otel) yapılır; .env de orada durur.
+#
+# NEDEN GitHub Secrets kullanılmıyor?
+#   Tüm gizli değerler (DB şifreleri, JWT anahtarı, Tunnel token) zaten Mac'teki .env dosyasında.
+#   Runner aynı makinede çalıştığı için onları GitHub'a kopyalamaya gerek yok; böylece gizli bilgi
+#   tek yerde kalır. Workflow .env içeriğini ASLA log'a yazmaz.
+#
+# NE ZAMAN ÇALIŞIR?
+#   Yalnızca depo değişkeni DEPLOY_ENABLED = 'true' ise (Settings > Secrets and variables >
+#   Actions > Variables). Runner kurulmadan bu değişken açılmazsa iş hiç başlamaz; kuyrukta
+#   "runner bekleniyor" diye asılı kalmaz. Elle çalıştırmak için: Actions > Deploy > Run workflow.
+#   Kurulum adımları: docs/deploy.md "Otomatik deploy" bölümü.
+# ==============================================================================
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]          # CI bittikten sonra tetiklenir...
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:         # ...veya Actions sekmesinden elle
+
+# Aynı anda iki deploy çalışmasın (art arda iki merge): ikincisi birincinin bitmesini bekler.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Mac'e deploy
+    # CI başarılı bittiyse (veya elle tetiklendiyse) ve deploy açıksa.
+    if: >-
+      vars.DEPLOY_ENABLED == 'true' &&
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: [self-hosted, macOS]
+    timeout-minutes: 20
+    env:
+      # Mac'teki kalıcı klon; depo değişkeni DEPLOY_DIR ile değiştirilebilir.
+      DEPLOY_DIR: ${{ vars.DEPLOY_DIR || '~/otel' }}
+    steps:
+      - name: Kodu güncelle (yalnızca main, ileri sarma)
+        run: |
+          cd "${DEPLOY_DIR/#\~/$HOME}"
+          git fetch origin main
+          # --ff-only: Mac'teki klonda elle değişiklik varsa birleştirmeye çalışmaz, durur (güvenli).
+          git checkout main
+          git merge --ff-only origin/main
+          git log -1 --format='Yayınlanan sürüm: %h %s'
+
+      - name: Migration'ları uygula
+        run: |
+          cd "${DEPLOY_DIR/#\~/$HOME}"
+          # .env'den yalnızca gereken değişken okunur; değer log'a basılmaz.
+          export MSSQL_PASSWORD="$(grep -E '^MSSQL_SA_PASSWORD=' .env | cut -d= -f2-)"
+          export SQLCMD="docker exec -i -e SQLCMDPASSWORD otel-sql /opt/mssql-tools18/bin/sqlcmd"
+          docker compose up -d sqlserver
+          python3 scripts/migrate.py migrate
+
+      - name: Backend'i yeniden derle ve başlat
+        run: |
+          cd "${DEPLOY_DIR/#\~/$HOME}"
+          docker compose --profile tunnel up -d --build backend cloudflared
+
+      - name: Sağlık kontrolü
+        run: |
+          # 5 sn arayla en fazla 24 deneme (2 dakika). Spring Boot açılışı ~20–40 sn sürer.
+          for i in $(seq 1 24); do
+            if curl -fsS http://127.0.0.1:8080/api/v1/health > /dev/null; then
+              echo "Backend ayakta (deneme $i)."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Backend 2 dakikada ayağa kalkmadı; son loglar:"
+          cd "${DEPLOY_DIR/#\~/$HOME}" && docker compose logs --tail 80 backend
+          exit 1

@@ -40,7 +40,7 @@ cp .env.example .env
 | `FRONTEND_ORIGIN` | CORS'a izin verilen adres | `https://otel.<alan-adı>` |
 | `CLOUDFLARE_TUNNEL_TOKEN` | Tunnel token'ı | 5. adım |
 
-Bu değerleri sohbete, commit'e veya ekran görüntüsüne koymayın. Otomatik deploy (12. gün) için aynı değerler GitHub > Settings > Secrets and variables > Actions altına eklenecek.
+Bu değerleri sohbete, commit'e veya ekran görüntüsüne koymayın. Otomatik deploy da bu `.env` dosyasını kullanır; değerleri GitHub'a kopyalamanız gerekmez (aşağıda "Otomatik deploy").
 
 ## 3. Veritabanını başlat ve şemayı kur
 
@@ -103,3 +103,14 @@ curl https://api.otel.<alan-adı>/api/v1/health           # aynı yanıt, intern
 - Mac uyku modunda olmamalı (Ayarlar > Pil > "Ekran kapalıyken otomatik uykuyu engelle") ve şarja takılı olmalı.
 - `https://api.otel.<alan-adı>/api/v1/health` yanıt veriyor mu?
 - Cloudflare panelinde tunnel "Healthy" mi?
+
+## Otomatik deploy (self-hosted runner)
+
+`main`'e her merge'den sonra, CI yeşilse `.github/workflows/deploy.yml` Mac'te kodu günceller, yeni migration'ları uygular, backend'i yeniden derler ve `/api/v1/health` cevabını bekler.
+
+1. Sunucu klasörü: Yukarıdaki adımları yaptığınız klon (ör. `~/otel`) kalıcı klasördür; `.env` orada durur. Başka bir yerdeyse depo değişkeni `DEPLOY_DIR` ile yolunu verin.
+2. Runner kurulumu: GitHub > depo > Settings > Actions > Runners > New self-hosted runner > macOS. Sayfadaki komutları Mac'te çalıştırın (indir, `./config.sh`, sonra `./svc.sh install` ve `./svc.sh start` ile arka plan servisi). Etiketler `self-hosted, macOS` olmalı.
+3. Açma: Settings > Secrets and variables > Actions > Variables > `DEPLOY_ENABLED` = `true`.
+4. Deneme: Actions > Deploy > Run workflow. Yeşil biterse `https://api.otel.<alan-adı>/api/v1/health` cevap verir.
+
+Runner kapalıyken (Mac uykuda) deploy işi kuyrukta bekler; Mac açılınca çalışır. `DEPLOY_ENABLED` açılmadıkça iş hiç başlamaz.

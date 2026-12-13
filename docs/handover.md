@@ -206,3 +206,21 @@ Her gün iki commit'ten sonra güncellenir. "Nasıl anlatırım" kısmı sunum h
 - Konaklayan kişi eklerken aynı kişi iki kez kaydedilir mi? Hayır. Kimlik belgesi (tip + ülke + numara) tekil; varsa mevcut misafir kaydı kullanılıyor.
 
 **Sıradaki ilk komut (Gün 12):** `./mvnw -B verify`, ardından frontend iskeleti (React + Vite), giriş ekranı ve otel/müsaitlik sayfaları.
+
+## Gün 12 — 13 Aralık 2026 (takvim 5 gün önde; backend tamamlandı)
+
+**Alp:** Yönetici katalog yönetimi (`AdminCatalogController`: otel, oda tipi, oda, sezon fiyatı, ek hizmet; listele/ekle/güncelle, oda bakım aç/kapa), `GET /reception/reservations` (kod, durum, giriş tarihi filtreli arama), `ReservationExpiryJob` (dakikada bir `usp_expire_reservations`, audit kaynağı JOB), `ProcedureExecutor`'da kaynak parametresi (API/JOB).
+
+**Efe:** Personel yönetimi ve personel giriş hesabı açma (`AdminStaffController`: `/admin/staff`, `/admin/staff/{id}/account`), işlem geçmişi (`GET /admin/audit-logs`), otomatik deploy iş akışı (`.github/workflows/deploy.yml`, Mac'teki self-hosted runner), `docs/deploy.md` "Otomatik deploy" bölümü.
+
+**Testler:** Backend 105 test (21 yeni).
+
+**Nasıl anlatırım:**
+- İki yönetici aynı oteli aynı anda düzenlerse? Her kayıtta `row_version` var. Form açılırken okunan sürüm PUT'ta geri gelir; UPDATE `WHERE id = ? AND row_version = ?` ile yapılır. Arada başkası kaydettiyse 0 satır güncellenir ve 409 VERSION_CONFLICT döner (iyimser kilitleme).
+- Neden silme yok? Geçmiş rezervasyonlar ve raporlar otel/oda/fiyat kayıtlarına bağlı. Silmek FK'ye takılır ve geçmişi bozar; `isActive=false` ile satıştan kaldırılır.
+- Fiyat değişince eski rezervasyonun tutarı değişir mi? Hayır. Rezervasyon anındaki gece fiyatı `reservation_nights`'a, hizmet fiyatı `stay_services`'e kopyalanır (snapshot).
+- Ödenmeyen rezervasyon ne olur? 30 dakika sonra `ReservationExpiryJob` onu EXPIRED yapar, trigger gece kilitlerini siler, oda tekrar satılır. Audit'te kaynak "JOB" görünür.
+- Personel hesabı ile personel kaydı farkı? `staff` çalışan bilgisi, `users` giriş hesabı. Kat görevlisinin hesabı yok. Personel pasifleşince hesabı da giriş yapamaz.
+- İşlem geçmişine kim yazar? Yalnızca trigger'lar. Uygulamanın audit tablosuna yazma/silme yolu yok.
+
+**Sıradaki ilk komut (Gün 13):** `cd frontend && npm ci && npm run dev` (frontend iskeleti 13. günde kurulacak).
