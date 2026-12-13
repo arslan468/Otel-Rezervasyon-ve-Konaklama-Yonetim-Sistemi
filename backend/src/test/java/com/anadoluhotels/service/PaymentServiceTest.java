@@ -46,7 +46,7 @@ class PaymentServiceTest {
 
     private final ReservationService reservations = mock(ReservationService.class);
     private final PaymentRepository repo = mock(PaymentRepository.class);
-    private final PaymentService service = new PaymentService(reservations, repo, JsonMapper.builder().build());
+    private final PaymentService service = new PaymentService(reservations, repo, new PaymentPartsJson(JsonMapper.builder().build()));
 
     private final UserAccount guest = new UserAccount(5, "ayse@test.local", "h", Role.GUEST, true, 11, null, null, "Ayşe");
     private final UUID key = UUID.fromString("35fbfe91-1486-4f79-8dbf-6565879a9f60");
@@ -57,14 +57,14 @@ class PaymentServiceTest {
 
     @Test
     void partsJsonMatchesOpenJsonColumns() {
-        assertThat(service.partsJson(split))
+        assertThat(new PaymentPartsJson(JsonMapper.builder().build()).toJson(split))
                 .isEqualTo("[{\"methodCode\":\"CARD\",\"amount\":4000.00},{\"methodCode\":\"CASH\",\"amount\":1000.00}]");
     }
 
     @Test
     void successfulPaymentIsConfirmed() {
         Instant confirmed = Instant.parse("2026-12-12T07:10:00Z");
-        when(repo.pay(5, 100, service.partsJson(split)))
+        when(repo.pay(5, 100, new PaymentPartsJson(JsonMapper.builder().build()).toJson(split)))
                 .thenReturn(new PayRow(100, "CONFIRMED", confirmed, new BigDecimal("5000.00")));
         when(repo.roomPaymentOperationId(100)).thenReturn(31);
         when(repo.netPaid(100)).thenReturn(new BigDecimal("5000.00"));
