@@ -117,6 +117,50 @@ public class ProcedureExecutor {
         });
     }
 
+    /**
+     * BİRDEN FAZLA sonuç kümesi döndüren procedure çağrısı (ör. V009 usp_report_period: özet,
+     * oda tipine göre tahsilat, en çok kullanılan hizmetler = 3 ayrı SELECT).
+     *
+     * NASIL? JDBC'de tek execute() birden çok sonuç döndürebilir; getMoreResults() bir sonrakine geçer.
+     * Arada gelen "satır sayısı" sonuçları (update count) atlanır. i. sonuç kümesi mappers.get(i) ile
+     * okunur; procedure beklenenden az küme döndürürse eksik olanlar boş liste olur.
+     * @return her sonuç kümesi için bir liste, mappers ile aynı sırada
+     */
+    public List<List<?>> queryProcedureSets(Integer actorUserId, String procedure, LinkedHashMap<String, Object> params,
+                                            List<RowMapper<?>> mappers) {
+        String sql = buildExec(procedure, params);
+        return run(actorUserId, con -> {
+            try (PreparedStatement ps = con.prepareStatement(sql)) {
+                int i = 1;
+                for (Object value : params.values()) {
+                    ps.setObject(i++, value);
+                }
+                List<List<?>> sets = new ArrayList<>();
+                boolean hasResult = ps.execute();
+                while (sets.size() < mappers.size()) {
+                    if (hasResult) {
+                        RowMapper<?> mapper = mappers.get(sets.size());
+                        List<Object> rows = new ArrayList<>();
+                        try (ResultSet rs = ps.getResultSet()) {
+                            int rowNum = 0;
+                            while (rs.next()) {
+                                rows.add(mapper.mapRow(rs, rowNum++));
+                            }
+                        }
+                        sets.add(rows);
+                    } else if (ps.getUpdateCount() == -1) {
+                        break;   // ne sonuç kümesi ne satır sayısı: sonuçların sonu
+                    }
+                    hasResult = ps.getMoreResults();
+                }
+                while (sets.size() < mappers.size()) {
+                    sets.add(List.of());
+                }
+                return sets;
+            }
+        });
+    }
+
     /** "EXEC dbo.usp_x @A = ?, @B = ?" metnini üretir; adları doğrular. Paket içi: testte kontrol edilir. */
     static String buildExec(String procedure, Map<String, Object> params) {
         if (!PROC_NAME.matcher(procedure).matches()) {
