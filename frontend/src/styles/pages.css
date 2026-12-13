@@ -1,0 +1,60 @@
+/* =============================================================================
+   styles/pages.css — sayfaya özgü stiller (pages/public/*)
+   -----------------------------------------------------------------------------
+   Ortak bileşenler components.css'te; burada yalnız tek bir sayfanın düzeni var.
+   Her blok başındaki yorum hangi sayfaya ait olduğunu söyler. main.tsx içe aktarır.
+   ============================================================================= */
+
+/* Ortak küçük yardımcılar */
+.muted { color: var(--color-muted); }
+.stack { display: flex; flex-direction: column; gap: var(--space-4); }
+.section-header { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); flex-wrap: wrap; margin-bottom: var(--space-4); }
+
+/* ---- HomePage: karşılama alanı ve otel kartları ---- */
+.hero { padding: var(--space-5) 0 var(--space-6); }
+.hero p { font-size: 1.1rem; max-width: 60ch; }
+.hotel-card { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.hotel-card > :not(.hotel-card__image) { padding: 0 var(--space-5); }
+.hotel-card__image { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; margin-bottom: var(--space-4); }
+/* Fotoğrafı olmayan otel için marka renklerinde yer tutucu */
+.hotel-card__image--empty { background: linear-gradient(135deg, var(--color-navy), var(--color-navy-soft)); }
+.hotel-card__title { font-size: 1.25rem; margin-bottom: var(--space-1); }
+.hotel-card__title a { color: var(--color-navy); text-decoration: none; }
+/* Kartın tamamı tıklanabilsin: bağlantının ::after'ı kartı kaplar. */
+.hotel-card { position: relative; }
+.hotel-card__title a::after { content: ""; position: absolute; inset: 0; }
+.hotel-card__city { color: var(--color-muted); margin-bottom: var(--space-2); }
+.rating { margin-bottom: var(--space-5); }
+.rating__count, .rating--none { color: var(--color-muted); font-size: 0.9rem; }
+
+/* ---- HotelPage: ayrıntı ---- */
+.breadcrumb { font-size: 0.9rem; color: var(--color-muted); margin-bottom: var(--space-3); }
+.hotel-detail__image { width: 100%; max-height: 420px; object-fit: cover; border-radius: var(--radius-lg); margin-bottom: var(--space-5); }
+.hotel-detail__grid { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); margin-bottom: var(--space-6); }
+/* Tanım listesi iki sütun: solda etiket, sağda değer */
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-4); margin: 0; }
+.facts dt { font-weight: 600; }
+.facts dd { margin: 0; }
+.amenities { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; padding: 0; margin: 0; }
+.amenities li { background: var(--color-cream); border: 1px solid var(--color-line); border-radius: 999px; padding: 2px var(--space-3); font-size: 0.9rem; }
+.room-type__price { font-weight: 600; margin: 0; }
+
+/* ---- AvailabilityPage: arama formu ve sonuçlar ---- */
+.search-form { margin-bottom: var(--space-6); }
+.results h2 { font-size: 1.2rem; margin-bottom: var(--space-4); }
+.option { margin-bottom: var(--space-4); }
+.option__main { display: flex; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
+.option__price { display: flex; flex-direction: column; align-items: flex-end; }
+.option__total { font-size: 1.4rem; font-weight: 700; }
+.option details { margin-top: var(--space-3); }
+.option summary { cursor: pointer; color: var(--color-copper); font-weight: 600; }
+.nights { width: 100%; border-collapse: collapse; margin-top: var(--space-3); }
+.nights th, .nights td { text-align: left; padding: var(--space-2); border-bottom: 1px solid var(--color-line); }
+/* Fiyat sütunu sağa yaslı: rakamlar alt alta hizalanır */
+.nights th:last-child, .nights td:last-child { text-align: right; }
+
+/* ---- LoginPage / RegisterPage ---- */
+.auth-page { display: flex; justify-content: center; }
+.auth-card { width: 100%; max-width: 440px; }
+.auth-card--wide { max-width: 760px; }
+.auth-card__switch { margin: var(--space-4) 0 0; }
