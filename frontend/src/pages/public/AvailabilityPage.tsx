@@ -14,14 +14,18 @@
 // yok, en fazla 30 gece; kişi 1–10). Amaç kullanıcıya anında geri bildirim; asıl kontrol
 // yine prosedürdedir (THROW 51010 -> 400 VALIDATION_ERROR -> ErrorNotice).
 // BAĞLANTILAR: api/hotels.ts searchAvailability, HotelPage'deki "müsaitlik ara" bağlantısı.
-// Gün 14: her sonuç satırına misafir için "Rezervasyon yap" düğmesi eklenecek.
+// 14. gün: misafir girişliyse her sonuçta "Rezervasyon yap" düğmesi var: POST /reservations
+// (usp_create_reservation_hold) odayı 30 dk ayırır, ardından ayrıntı/ödeme sayfasına gidilir.
+// Aynı anda başka biri son odayı aldıysa prosedür 409 CONFLICT döner; mesaj kartta gösterilir.
 // =============================================================================
 import { useState, type FormEvent } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { ApiError } from '../../api/client'
 import { addDays, formatDate, nightsBetween, todayInIstanbul } from '../../api/format'
 import { fetchHotels, searchAvailability, type AvailabilityQuery } from '../../api/hotels'
 import type { AvailabilityOption, AvailabilityResponse } from '../../api/types'
 import { useApi, type ApiState } from '../../api/useApi'
+import { createReservation } from '../../api/reservations'
 import { useAuth } from '../../auth/AuthContext'
 import { Button } from '../../components/Button'
 import { EmptyState } from '../../components/EmptyState'
@@ -159,7 +163,9 @@ function SearchResults({ query, state, onRetry }: {
       {options.length === 0
         ? <EmptyState title="Bu tarihlerde uygun oda yok"
                       message="Farklı tarih veya kişi sayısı deneyin; kapasitesi yetmeyen oda tipleri listelenmez." />
-        : options.map((option) => <OptionCard key={option.roomTypeId} option={option} />)}
+        : options.map((option) => (
+            <OptionCard key={option.roomTypeId} option={option} query={query} canBook={user?.role === 'GUEST'} />
+          ))}
       {/* Rezervasyon için misafir girişi gerekir (POST /reservations yalnız GUEST rolüne açık). */}
       {options.length > 0 && !user && (
         <p className="notice notice--info">
@@ -170,8 +176,29 @@ function SearchResults({ query, state, onRetry }: {
   )
 }
 
-// Tek oda tipi sonucu: boş oda sayısı, toplam tutar ve açılır gece gece fiyat dökümü.
-function OptionCard({ option }: { option: AvailabilityOption }) {
+// Tek oda tipi sonucu: boş oda sayısı, toplam tutar, açılır gece gece fiyat dökümü ve
+// (misafirse) rezervasyon düğmesi.
+function OptionCard({ option, query, canBook }: { option: AvailabilityOption; query: AvailabilityQuery; canBook: boolean }) {
+  const navigate = useNavigate()
+  const [booking, setBooking] = useState(false)
+  const [error, setError] = useState<ApiError | null>(null)
+
+  async function handleBook() {
+    setBooking(true)
+    setError(null)
+    try {
+      // bookerGuestId gönderilmez: backend misafiri token'dan bulur (başkası adına rezervasyon yapılamaz).
+      const created = await createReservation({
+        roomTypeId: option.roomTypeId, checkInDate: query.checkInDate,
+        checkOutDate: query.checkOutDate, partySize: query.partySize,
+      })
+      navigate(`/me/reservations/${created.id}`)
+    } catch (err) {
+      setError(err instanceof ApiError ? err : new ApiError(0, 'UNKNOWN', 'Beklenmeyen bir hata oluştu.'))
+      setBooking(false)
+    }
+  }
+
   return (
     <article className="card option">
       <div className="option__main">
@@ -183,6 +210,7 @@ function OptionCard({ option }: { option: AvailabilityOption }) {
           <span className="muted">Toplam oda tutarı</span>
           {/* roomAmount: gecelik fiyatların toplamı, backend'de DECIMAL olarak toplanır. */}
           <Money amount={option.roomAmount} className="option__total" />
+          {canBook && <Button loading={booking} onClick={handleBook}>Rezervasyon yap</Button>}
         </div>
       </div>
       {/* <details>: JavaScript gerektirmeyen yerleşik aç/kapa; döküm istenirse görünür. */}
@@ -197,6 +225,7 @@ function OptionCard({ option }: { option: AvailabilityOption }) {
           </tbody>
         </table>
       </details>
+      {error && <ErrorNotice error={error} title={error.status === 409 ? 'Oda artık müsait değil' : undefined} />}
     </article>
   )
 }

@@ -72,3 +72,9 @@
 | 2026-12-13 | Para alanları frontend'de string kalır, hesaplanmaz; yalnız biçimlendirilir. | Kayan nokta yuvarlama hatası olmasın; toplamlar DB'de. | Frontend |
 | 2026-12-13 | Müsaitlik arama değerleri adres çubuğunda (`/search?...&submitted=1`). | Yenilenebilir, paylaşılabilir; geri düğmesi önceki aramaya döner. | Frontend |
 | 2026-12-13 | Geliştirmede `VITE_API_URL` boş, Vite proxy `/api` → `localhost:8080`; canlıda Cloudflare Pages ortam değişkeni. Pages `main`'den kendisi derler (`frontend/`, `npm ci && npm run build`, `dist`). | Geliştirmede CORS gerekmez; frontend Mac'e bağlı değil. | Frontend, deploy |
+| 2026-12-14 | Rezervasyon oluşturma ayrı sayfa değil; müsaitlik sonucundaki düğme `POST /reservations` yapıp ayrıntı/ödeme sayfasına gider. | Tek adım daha az; hold süresi boşa harcanmaz. | Frontend |
+| 2026-12-14 | Ödeme/iptal/check-out'ta idempotency anahtarı aynı istek içeriği için korunur, içerik değişince yenilenir. | Ağ tekrarında çift tahsilat olmasın; farklı istek eski anahtarla çakışmasın. | Frontend |
+| 2026-12-14 | Frontend'de para toplamları yalnız kuruş tam sayısıyla ve yalnız ön kontrol için; kesin kural prosedürlerde. | Float hatası yok; tek doğruluk kaynağı DB. | Frontend |
+| 2026-12-14 | Resepsiyon ekranlarında otel: RECEPTION token'daki otel, ADMIN seçim kutusu (sessionStorage). Alt sayfalara outlet context ile verilir. | Backend `resolveHotel` kuralıyla aynı; her sayfa otel bulmasın. | Frontend |
+| 2026-12-14 | `GET /reception/reservations/{id}/stay` eklendi (check-in yoksa 404). | Hesap ve check-out stayId ister; ekran rezervasyondan gelir. | API |
+| 2026-12-14 | Oda panosu salt okunur; oda durumunu yalnız trigger'lar ve yöneticinin bakım işlemi değiştirir. | Tek sahip kuralı (11 Aralık kararı). | Frontend |

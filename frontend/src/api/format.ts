@@ -64,3 +64,41 @@ export function nightsBetween(checkIn: string, checkOut: string): number {
   // Yaz saati geçişinde gün 23/25 saat olabilir; Math.round bunu düzeltir.
   return Math.round(ms / 86_400_000)
 }
+
+// -----------------------------------------------------------------------------
+// KURUŞ ARİTMETİĞİ (14. gün): bölünmüş ödemede parçaların toplamını kontrol etmek ve
+// "kalan tutar"ı göstermek için. Tutar metni TAM SAYI kuruşa çevrilir ("1250.50" -> 125050);
+// tam sayı toplamada yuvarlama hatası olmaz (float'ta 0.1 + 0.2 = 0.30000000000000004).
+// Number.MAX_SAFE_INTEGER kuruş ~ 90 trilyon TL; DECIMAL(12,2) sınırının çok üstünde.
+// Asıl kontrol yine veritabanında: usp_pay_reservation toplam oda bedeline eşit değilse
+// THROW 51004 (V006). Buradaki hesap yalnız kullanıcıya anında geri bildirim içindir.
+// -----------------------------------------------------------------------------
+
+// "1250.5" -> 125050; geçersiz metin (boş, harf, 3 ondalık) -> null.
+export function toCents(amount: string): number | null {
+  const match = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(amount.trim())
+  if (!match) return null
+  const [, whole = '0', fraction = ''] = match
+  return Number(whole) * 100 + Number((fraction + '00').slice(0, 2))
+}
+
+// 125050 -> "1250.50" (backend'e gönderilecek biçim: nokta ayırıcı, iki hane).
+export function fromCents(cents: number): string {
+  const sign = cents < 0 ? '-' : ''
+  const abs = Math.abs(cents)
+  return `${sign}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, '0')}`
+}
+
+// Instant ("2026-12-14T07:30:00Z") -> "14 Aralık 2026 10:30" (İstanbul saatiyle).
+export function formatDateTime(instant: string): string {
+  return new Date(instant).toLocaleString('tr-TR', {
+    timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  })
+}
+
+// Tekrarlanamaz istek anahtarı (UUID v4). Ödeme/iptal/check-out isteklerinde backend aynı
+// anahtarı ikinci kez görürse işlemi tekrar yapmaz (çift tıklama, ağ tekrar denemesi).
+// crypto.randomUUID yalnız güvenli bağlamda (https veya localhost) vardır; canlı site https.
+export function newIdempotencyKey(): string {
+  return crypto.randomUUID()
+}

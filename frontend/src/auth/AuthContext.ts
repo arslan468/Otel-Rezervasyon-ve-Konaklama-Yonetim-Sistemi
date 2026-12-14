@@ -35,12 +35,15 @@ export function useAuth(): AuthContextValue {
   return value
 }
 
-// Role göre giriş sonrası "ana sayfa": misafir rezervasyonlarına, personel kendi paneline.
-// Resepsiyon ve yönetici ekranları Gün 14–15'te eklenir; o zamana kadar /account açılır.
+// Role göre giriş sonrası "ana sayfa" (14. gün güncellendi):
+//   GUEST     -> Rezervasyonlarım
+//   RECEPTION -> resepsiyon paneli (kendi oteli)
+//   ADMIN     -> resepsiyon paneli (otel seçerek); yönetici paneli 15. gün eklenince oraya.
+// switch tüm rolleri kapsadığı için TypeScript eksik rol olursa derleme hatası verir.
 export function homePathFor(user: UserSummary): string {
   switch (user.role) {
-    case 'GUEST': return '/account'
-    case 'RECEPTION': return '/account'
-    case 'ADMIN': return '/account'
+    case 'GUEST': return '/me/reservations'
+    case 'RECEPTION': return '/reception'
+    case 'ADMIN': return '/reception'
   }
 }

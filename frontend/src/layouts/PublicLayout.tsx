@@ -34,6 +34,10 @@ export function PublicLayout() {
             {/* end: "/" yalnız tam ana sayfada aktif sayılsın, her alt sayfada değil. */}
             <NavLink to="/" end>Oteller</NavLink>
             <NavLink to="/search">Müsaitlik</NavLink>
+            {/* Rol bazlı menü: misafire Rezervasyonlarım (14. gün). */}
+            {user?.role === 'GUEST' && <NavLink to="/me/reservations">Rezervasyonlarım</NavLink>}
+            {/* Personele resepsiyon paneli (yönetici de otel seçerek kullanır). */}
+            {(user?.role === 'RECEPTION' || user?.role === 'ADMIN') && <NavLink to="/reception">Resepsiyon</NavLink>}
           </nav>
           <div className="site-header__account">
             {user ? (

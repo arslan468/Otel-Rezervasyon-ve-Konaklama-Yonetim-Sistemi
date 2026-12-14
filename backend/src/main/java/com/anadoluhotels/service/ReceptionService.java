@@ -103,6 +103,18 @@ public class ReceptionService {
         return reception.stay(stayId).orElseThrow(() -> DomainException.notFound("Konaklama bulunamadı."));
     }
 
+    /**
+     * Rezervasyonun konaklama kaydı (14. gün; resepsiyon ekranı için). Ekran rezervasyon
+     * listesinden gelir ama hesap ve check-out uç noktaları konaklama numarası (stayId) ister.
+     * Önce rezervasyon personelin otelinde mi (değilse 404), sonra stays satırı (yoksa, yani
+     * check-in yapılmamışsa 404). UQ_stays_reservation: bir rezervasyonun en fazla bir konaklaması var.
+     */
+    public StayResponse stayForReservation(UserAccount actor, int reservationId) {
+        reservations.requireAccessible(actor, reservationId);
+        return reception.stayByReservation(reservationId)
+                .orElseThrow(() -> DomainException.notFound("Bu rezervasyon için check-in yapılmamış."));
+    }
+
     /** Gelmedi: rezervasyon NO_SHOW olur; yanıt güncel rezervasyon ayrıntısı. */
     public ReservationResponse noShow(UserAccount actor, int reservationId, String reason) {
         reservations.requireAccessible(actor, reservationId);

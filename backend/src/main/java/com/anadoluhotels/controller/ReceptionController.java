@@ -41,6 +41,7 @@ import jakarta.validation.Valid;
  *   GET  /reception/rooms?hotelId=                      : oda panosu (V009 view)
  *   GET  /reception/extra-services?hotelId=             : hizmet ekleme formu seçenekleri
  *   GET  /reception/reservations?hotelId=&code=&status=&fromDate=&toDate=&page=&size= : arama (sayfalı)
+ *   GET  /reception/reservations/{id}/stay              : StayResponse; check-in yoksa 404 (14. gün, ekran için)
  *   POST /reception/reservations/{id}/check-in          : 201 StayResponse (V007 usp_check_in)
  *   POST /reception/reservations/{id}/no-show           : ReservationResponse (V006 usp_mark_no_show)
  *   POST /reception/stays/{id}/services                 : 201 StayServiceResponse (V007 usp_add_stay_service)
@@ -90,6 +91,12 @@ public class ReceptionController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return reception.searchReservations(currentUser.require(), hotelId, code, status, fromDate, toDate, page, size);
+    }
+
+    // Ekran rezervasyondan konaklamaya (hesap, check-out) geçerken stayId'yi buradan öğrenir.
+    @GetMapping("/reservations/{id}/stay")
+    public StayResponse stay(@PathVariable int id) {
+        return reception.stayForReservation(currentUser.require(), id);
     }
 
     @PostMapping("/reservations/{id}/check-in")
