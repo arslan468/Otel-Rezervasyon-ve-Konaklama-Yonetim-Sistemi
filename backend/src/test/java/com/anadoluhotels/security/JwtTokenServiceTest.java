@@ -53,9 +53,15 @@ class JwtTokenServiceTest {
     @Test
     void tamperedTokenIsRejected() {
         String token = service.issue(admin).value();
-        // Son karakteri değiştir: imza artık içerikle uyuşmaz.
-        char last = token.charAt(token.length() - 1);
-        String tampered = token.substring(0, token.length() - 1) + (last == 'A' ? 'B' : 'A');
+        // İmzanın İLK karakterini değiştir: imza artık içerikle uyuşmaz.
+        // NEDEN son karakter değil? HS256 imzası 32 bayt = 43 base64url karakter; son karakterin
+        // yalnız 4 biti veriye karşılık gelir, 2 biti dolgudur. 'A' (000000) ile 'B' (000001)
+        // sadece dolgu bitinde farklı olduğundan son karakteri A<->B yapmak aynı baytlara çözülür
+        // ve token GEÇERLİ kalır; test imzaya göre arada bir düşüyordu (14 Aralık CI).
+        // İlk karakterin 6 bitinin hepsi veridir; değişiklik imza baytını kesin bozar.
+        int sigStart = token.lastIndexOf('.') + 1;
+        char first = token.charAt(sigStart);
+        String tampered = token.substring(0, sigStart) + (first == 'A' ? 'B' : 'A') + token.substring(sigStart + 1);
         assertThatThrownBy(() -> decoder.decode(tampered)).isInstanceOf(JwtException.class);
     }
 
