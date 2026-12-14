@@ -1,0 +1,52 @@
+/* =============================================================================
+   styles/app.css — oturum gerektiren ekranların stilleri (14. gün)
+   -----------------------------------------------------------------------------
+   Misafir (pages/guest/*) ve resepsiyon (pages/reception/*) ekranlarının ortak parçaları:
+   veri tablosu, sekmeler, sayfalama, geri sayım, bölünmüş ödeme satırları.
+   ============================================================================= */
+
+/* ---- Veri tablosu (Rezervasyonlarım, resepsiyon listeleri) ---- */
+/* Dar ekranda tablo yatay kaydırılır; sayfa düzeni bozulmaz. */
+.table-wrap { overflow-x: auto; background: var(--color-paper); border: 1px solid var(--color-line); border-radius: var(--radius-md); }
+.data-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.data-table th, .data-table td { padding: var(--space-3); text-align: left; border-bottom: 1px solid var(--color-line); vertical-align: top; }
+.data-table th { background: var(--color-cream); font-weight: 600; white-space: nowrap; }
+.data-table tr:last-child td { border-bottom: 0; }
+.data-table .num { text-align: right; }
+
+/* ---- Sekmeler (MyReservationsPage, resepsiyon menüsü) ---- */
+.tabs { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-4); }
+.tabs__tab, .tabs a {
+  border: 1px solid var(--color-line); background: var(--color-paper); color: var(--color-navy);
+  padding: var(--space-2) var(--space-4); border-radius: 999px; font: inherit; cursor: pointer; text-decoration: none;
+}
+.tabs__tab--active, .tabs a[aria-current="page"] { background: var(--color-navy); color: #fff; border-color: var(--color-navy); }
+
+/* ---- Sayfalama (components/Pagination.tsx) ---- */
+.pagination { display: flex; align-items: center; justify-content: center; gap: var(--space-4); margin-top: var(--space-4); }
+
+/* ---- Uyarı kutusu ek rengi ve geri sayım (components/Countdown.tsx) ---- */
+.notice--warning { background: var(--color-warning-bg); color: var(--color-warning); }
+.countdown { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 1.1rem; }
+.countdown--urgent { color: var(--color-danger); }
+
+/* ---- Kart çeşitleri ---- */
+.card--danger { border-color: var(--color-danger); }
+.strong { font-weight: 700; }
+.field__textarea { min-height: 88px; padding: var(--space-2) var(--space-3); resize: vertical; }
+
+/* ---- Bölünmüş ödeme (components/PaymentPartsEditor.tsx) ---- */
+.payment-parts { display: flex; flex-direction: column; gap: var(--space-2); margin: var(--space-3) 0; }
+.payment-parts__row { display: grid; grid-template-columns: 1fr 140px auto; gap: var(--space-2); align-items: center; }
+.payment-parts__footer { display: flex; gap: var(--space-4); align-items: center; flex-wrap: wrap; }
+.ok-text { color: var(--color-success); font-weight: 600; }
+.warn-text { color: var(--color-warning); font-weight: 600; }
+
+/* ---- Konaklayan kişiler (pages/guest/OccupantsPanel.tsx) ---- */
+.occupant-row { border: 1px solid var(--color-line); border-radius: var(--radius-sm); padding: var(--space-3) var(--space-4); }
+.occupant-row legend { font-weight: 600; padding: 0 var(--space-2); }
+.occupant-list { margin: 0; padding-left: var(--space-5); }
+
+@media (max-width: 640px) {
+  .payment-parts__row { grid-template-columns: 1fr 110px; }
+}

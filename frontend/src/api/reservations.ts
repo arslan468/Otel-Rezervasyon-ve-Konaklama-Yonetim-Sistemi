@@ -10,7 +10,7 @@
 // =============================================================================
 import { api } from './client'
 import type {
-  CreateReservationRequest, PageResponse, PaymentMethod, ReservationResponse, ReservationStatus,
+  CreateReservationRequest, DocumentType, PageResponse, PaymentMethod, ReservationResponse, ReservationStatus,
   ReservationSummary,
 } from './types'
 
@@ -67,4 +67,23 @@ export interface CancellationResult {
 
 export function cancelReservation(id: number, idempotencyKey: string, reason: string): Promise<CancellationResult> {
   return api.post<CancellationResult>(`/reservations/${id}/cancel`, { reason, idempotencyKey })
+}
+
+// ---- Konaklayan kişiler (14. gün) -------------------------------------------------
+// PUT /reservations/{id}/occupants: listenin TAMAMI gönderilir, eskisinin yerine geçer
+// (OccupantController, OccupantService). Belgeyle bulunan misafir kaydı kullanılır,
+// yoksa yeni misafir kaydı açılır. Kişi sayısı rezervasyondaki partySize'ı aşamaz.
+export interface OccupantInput {
+  firstName: string
+  lastName: string
+  documentType: DocumentType
+  documentCountry: string
+  documentNumber: string
+  birthDate: string
+  phone?: string | null
+  email?: string | null
+}
+
+export function replaceOccupants(id: number, occupants: OccupantInput[]): Promise<ReservationResponse> {
+  return api.put<ReservationResponse>(`/reservations/${id}/occupants`, { occupants })
 }

@@ -13,6 +13,7 @@ import { App } from './App'
 import './styles/global.css'
 import './styles/components.css'
 import './styles/pages.css'
+import './styles/app.css'
 
 const rootElement = document.getElementById('root')
 // Kap yoksa (index.html bozulmuşsa) sessizce boş sayfa yerine açık hata verilir.
