@@ -76,6 +76,19 @@ class ReceptionServiceTest {
         assertThat(ReceptionService.resolveHotel(admin, 4)).isEqualTo(4);
     }
 
+    // 14. gün: rezervasyonun konaklaması. Önce rezervasyon erişim kontrolü (başka otel -> 404,
+    // ReservationService.requireAccessible), sonra stays satırı; check-in yoksa 404.
+    @Test
+    void stayForReservationChecksAccessThenStay() {
+        when(repo.stayByReservation(100)).thenReturn(Optional.of(new StayResponse(51, 100, 1, "101", in, null)));
+        assertThat(service.stayForReservation(reception, 100).id()).isEqualTo(51);
+        verify(reservations).requireAccessible(reception, 100);
+
+        when(repo.stayByReservation(101)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.stayForReservation(reception, 101))
+                .extracting("status").isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
     @Test
     void foreignStayIsNotFoundAndNeverReachesProcedure() {
         when(repo.stay(51)).thenReturn(Optional.of(new StayResponse(51, 100, 2, "201", in, null)));   // otel 2

@@ -36,6 +36,8 @@ export function PublicLayout() {
             <NavLink to="/search">Müsaitlik</NavLink>
             {/* Rol bazlı menü: misafire Rezervasyonlarım (14. gün). */}
             {user?.role === 'GUEST' && <NavLink to="/me/reservations">Rezervasyonlarım</NavLink>}
+            {/* Personele resepsiyon paneli (yönetici de otel seçerek kullanır). */}
+            {(user?.role === 'RECEPTION' || user?.role === 'ADMIN') && <NavLink to="/reception">Resepsiyon</NavLink>}
           </nav>
           <div className="site-header__account">
             {user ? (

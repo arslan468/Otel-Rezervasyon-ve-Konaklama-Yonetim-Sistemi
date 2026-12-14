@@ -119,6 +119,24 @@ class ReceptionControllerTest {
                 .andExpect(jsonPath("$.code").value("PAYMENT_AMOUNT_MISMATCH"));
     }
 
+    // 14. gün: rezervasyondan konaklama numarasını bulma; check-in yoksa 404.
+    @Test
+    void stayOfReservation() throws Exception {
+        when(currentUser.require()).thenReturn(staff);
+        when(reception.stayForReservation(staff, 100)).thenReturn(new StayResponse(51, 100, 1, "101",
+                Instant.parse("2026-12-13T11:05:00Z"), null));
+        mvc.perform(get("/api/v1/reception/reservations/100/stay").header("Authorization", bearer(staff)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(51))
+                .andExpect(jsonPath("$.actualCheckOutAt").doesNotExist());
+
+        when(reception.stayForReservation(staff, 102)).thenThrow(DomainException.notFound("Bu rezervasyon için check-in yapılmamış."));
+        mvc.perform(get("/api/v1/reception/reservations/102/stay").header("Authorization", bearer(staff)))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/reception/reservations/100/stay").header("Authorization", bearer(guest)))
+                .andExpect(status().isForbidden());
+    }
+
     @Test
     void bodyValidation() throws Exception {
         when(currentUser.require()).thenReturn(staff);

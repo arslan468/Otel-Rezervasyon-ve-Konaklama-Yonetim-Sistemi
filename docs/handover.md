@@ -246,3 +246,22 @@ Her gün iki commit'ten sonra güncellenir. "Nasıl anlatırım" kısmı sunum h
 - Sayfa yenilenince Cloudflare neden 404 vermiyor? `public/_redirects` her yolu `index.html`'e yönlendiriyor; hangi sayfanın açılacağına React Router karar veriyor.
 
 **Sıradaki ilk komut (Gün 14):** `cd frontend && npm ci && npm run build`, ardından misafir rezervasyon/ödeme/rezervasyonlarım ekranları (Alp) ve resepsiyon ekranları (Efe).
+
+## Gün 14 — 14 Aralık 2026 (takvim 5 gün önde)
+
+**Alp:** Misafir rezervasyon akışı. Müsaitlik sonucunda "Rezervasyon yap" (`POST /reservations`, oda 30 dk ayrılır), Rezervasyonlarım (`/me/reservations`, ACTIVE/PAST/ALL + sayfalama), rezervasyon ayrıntısı (`/me/reservations/:id`): sunucu saatine göre geri sayım, bölünmüş demo ödeme (en fazla 5 parça), iptal (gerekçe + iade kuralı açıklaması), konaklayan kişiler formu. Ortak bileşenler: `PaymentPartsEditor`, `Pagination`, `Countdown`. Giriş sonrası role göre yönlendirme (`homePathFor`).
+
+**Efe:** Resepsiyon ekranları (`/reception`): Bugün (gelecekler/çıkacaklar), rezervasyon arama, rezervasyon işlem sayfası (check-in, gelmedi), konaklama paneli (hesap, ek hizmet ekle/iptal, geç çıkış seçenekli check-out), oda panosu, temizlik işleri (başlat/tamamla, 409 uyarısı). Yönetici aynı ekranları otel seçerek kullanır. Backend'e `GET /reception/reservations/{id}/stay` eklendi (ekranın stayId bulması için).
+
+**Testler:** Backend 107 test (2 yeni). Frontend `npm run build` temiz; misafir ödeme ve resepsiyon check-out akışları tarayıcıda sahte API yanıtlarıyla denendi (gönderilen JSON gövdeleri kontrol edildi).
+
+**Nasıl anlatırım:**
+- Geri sayım neden sunucu saatine göre? Kullanıcının bilgisayar saati yanlış olabilir. Yanıttaki `serverTime` ile fark bir kez ölçülür. Asıl karar yine sunucuda: süresi geçmiş ödeme 51002 ile reddedilir, job rezervasyonu EXPIRED yapar.
+- Bölünmüş ödemede toplam nasıl kontrol ediliyor? Ekran tutarları kuruş tam sayısına çevirip topluyor (float yok). Asıl kontrol `usp_pay_reservation` içinde: toplam oda bedeline eşit değilse 51004.
+- Ödeme düğmesine iki kez basılırsa? Düğme istek sürerken kilitli. Ayrıca aynı parçalarla tekrar denemede aynı idempotency anahtarı gider; backend ikinci tahsilat yapmaz.
+- Check-out'ta geç çıkış ücretini kim hesaplıyor? `usp_check_out` (son gece × 2). Ekran aynı formülle sadece "tahsil edilecek" tutarı önceden gösteriyor ki ödeme parçaları doğru girilsin.
+- İki resepsiyonist aynı temizlik işini başlatırsa? İkincisi 409 VERSION_CONFLICT alır (row_version); ekran "başkası güncelledi, yenileyin" der.
+- Hizmet iptalinde satır neden silinmiyor? Denetim izi: satır VOID olur, gerekçe saklanır, toplamdan düşer.
+- Resepsiyonist başka otelin ekranını açabilir mi? Hayır. Otel token'dan gelir; başka otel istenirse 403, başka otelin rezervasyonu 404.
+
+**Sıradaki ilk komut (Gün 15):** `cd frontend && npm ci && npm run build`, ardından yönetici paneli (katalog, personel, raporlar + grafikler, işlem geçmişi).

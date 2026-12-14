@@ -13,8 +13,10 @@
 //   /me/reservations         : misafirin rezervasyon listesi (GUEST, 14. gün)
 //   /me/reservations/:id     : ayrıntı, ödeme, iptal, kişiler (GUEST, 14. gün)
 // Rezervasyon oluşturma ayrı sayfa değil: müsaitlik sonucundaki "Rezervasyon yap" düğmesi.
+//   /reception/*             : resepsiyon (RECEPTION, ADMIN; 14. gün). ReceptionLayout otel
+//                              kapsamını ve alt sekmeleri sağlar; alt rotalar:
+//        (index) bugün · reservations · reservations/:id · rooms · cleaning
 // Sonraki günlerde eklenecekler (roadmap-18-gun.md):
-//   Gün 14 : /reception/* (RECEPTION, ADMIN)
 //   Gün 15 : /admin/* (ADMIN)
 // Backend aynı kuralı kendisi de uygular: /api/v1/me/** yalnız GUEST (SecurityConfig).
 // Rota adları İngilizce (kod dili), ekrandaki metinler Türkçe (sözleşme 11.5).
@@ -22,6 +24,7 @@
 import { Route, Routes } from 'react-router'
 import { RequireRole } from '../auth/RequireRole'
 import { PublicLayout } from '../layouts/PublicLayout'
+import { ReceptionLayout } from '../layouts/ReceptionLayout'
 import { AccountPage } from '../pages/AccountPage'
 import { MyReservationsPage } from '../pages/guest/MyReservationsPage'
 import { ReservationDetailPage } from '../pages/guest/ReservationDetailPage'
@@ -31,6 +34,11 @@ import { HomePage } from '../pages/public/HomePage'
 import { HotelPage } from '../pages/public/HotelPage'
 import { LoginPage } from '../pages/public/LoginPage'
 import { RegisterPage } from '../pages/public/RegisterPage'
+import { CleaningPage } from '../pages/reception/CleaningPage'
+import { ReceptionReservationPage } from '../pages/reception/ReceptionReservationPage'
+import { ReservationSearchPage } from '../pages/reception/ReservationSearchPage'
+import { RoomsPage } from '../pages/reception/RoomsPage'
+import { TodayPage } from '../pages/reception/TodayPage'
 
 export function AppRoutes() {
   return (
@@ -47,6 +55,14 @@ export function AppRoutes() {
         <Route path="/account" element={<RequireRole><AccountPage /></RequireRole>} />
         <Route path="/me/reservations" element={<RequireRole roles={['GUEST']}><MyReservationsPage /></RequireRole>} />
         <Route path="/me/reservations/:id" element={<RequireRole roles={['GUEST']}><ReservationDetailPage /></RequireRole>} />
+        {/* Resepsiyon: tek RequireRole tüm alt rotaları korur (iç içe rota). */}
+        <Route path="/reception" element={<RequireRole roles={['RECEPTION', 'ADMIN']}><ReceptionLayout /></RequireRole>}>
+          <Route index element={<TodayPage />} />
+          <Route path="reservations" element={<ReservationSearchPage />} />
+          <Route path="reservations/:id" element={<ReceptionReservationPage />} />
+          <Route path="rooms" element={<RoomsPage />} />
+          <Route path="cleaning" element={<CleaningPage />} />
+        </Route>
         {/* Hiçbir rotaya uymayan adres: 404 sayfası. */}
         <Route path="*" element={<NotFoundPage />} />
       </Route>
