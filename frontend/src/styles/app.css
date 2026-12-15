@@ -81,3 +81,23 @@
 .cleaning--in_progress { background: var(--color-info-bg); color: var(--color-info); }
 .cleaning--done { background: var(--color-success-bg); color: var(--color-success); }
 .card .facts + h3 { margin-top: var(--space-5); }   /* tanım listesinden sonra gelen alt başlık nefes alsın */
+
+/* =============================================================================
+   Yönetici ekranları (pages/admin/*, 15. gün)
+   ============================================================================= */
+
+/* Özet kartları (components/StatTile.tsx): dar ekranda alt alta, genişte 4 yan yana. */
+.stat-grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: var(--space-5); }
+.stat-tile { background: var(--color-paper); border: 1px solid var(--color-line); border-radius: var(--radius-md); padding: var(--space-4) var(--space-5); }
+.stat-tile__label { color: var(--color-muted); font-size: 0.9rem; margin: 0; }
+.stat-tile__value { font-size: 1.75rem; font-weight: 700; margin: var(--space-1) 0; font-variant-numeric: tabular-nums; }
+.stat-tile__detail { color: var(--color-muted); font-size: 0.85rem; margin: 0; }
+
+/* Grafik ve tablo kartları iki sütun; dar ekranda tek sütun. */
+.chart-grid { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+.chart-card { margin: 0; }
+.chart-table { grid-column: 1 / -1; }
+.chart-table summary { cursor: pointer; color: var(--color-copper); font-weight: 600; margin-bottom: var(--space-3); }
+/* Grafik üzerine gelince açılan kutu: metin renkleri sistemin metin tonları (seri rengi değil). */
+.chart-tooltip { display: flex; flex-direction: column; gap: 2px; background: var(--color-paper); border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); box-shadow: var(--shadow-card); font-size: 0.9rem; color: var(--color-navy); }

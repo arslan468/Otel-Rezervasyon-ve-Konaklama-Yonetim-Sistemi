@@ -38,12 +38,12 @@ export function useAuth(): AuthContextValue {
 // Role göre giriş sonrası "ana sayfa" (14. gün güncellendi):
 //   GUEST     -> Rezervasyonlarım
 //   RECEPTION -> resepsiyon paneli (kendi oteli)
-//   ADMIN     -> resepsiyon paneli (otel seçerek); yönetici paneli 15. gün eklenince oraya.
+//   ADMIN     -> yönetici paneli (raporlar; 15. gün). Resepsiyon ekranlarına menüden gider.
 // switch tüm rolleri kapsadığı için TypeScript eksik rol olursa derleme hatası verir.
 export function homePathFor(user: UserSummary): string {
   switch (user.role) {
     case 'GUEST': return '/me/reservations'
     case 'RECEPTION': return '/reception'
-    case 'ADMIN': return '/reception'
+    case 'ADMIN': return '/admin'
   }
 }
