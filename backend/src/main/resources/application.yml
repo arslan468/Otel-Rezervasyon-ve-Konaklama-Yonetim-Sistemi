@@ -36,7 +36,8 @@ spring:
   jackson:
     time-zone: UTC                # JSON'daki tarih-saatler UTC; frontend kullanıcının saatine çevirir.
   mail:
-    # Rezervasyon onay e-postası (email_outbox tablosundaki kayıtlar) Gmail SMTP ile gönderilecek.
+    # Rezervasyon onay e-postası (email_outbox tablosundaki kayıtlar) Gmail SMTP ile gönderilir.
+    # Gönderen: mail/EmailOutboxJob (yalnız app.mail-enabled=true iken çalışır).
     username: ${MAIL_USERNAME:}
     password: ${MAIL_PASSWORD:}   # Gmail "uygulama şifresi"; asla repoya yazılmaz.
     host: smtp.gmail.com
@@ -53,6 +54,8 @@ app:
   frontend-origin: ${FRONTEND_ORIGIN:http://localhost:5173}   # CORS'ta izin verilen tek adres (WebConfig).
   upload-dir: ${UPLOAD_DIR:./runtime/uploads}                  # Otel/oda fotoğraflarının kaydedileceği klasör.
   mail-enabled: ${MAIL_ENABLED:false}                          # Yerelde/CI'da gerçek e-posta gitmesin diye varsayılan kapalı.
+                                                               # true ise EmailOutboxJob dakikada bir kuyruğu gönderir;
+                                                               # false iken satırlar PENDING bekler, kaybolmaz.
   jwt:
     # HS256 imza anahtarı: Base64 kodlu en az 32 bayt (openssl rand -base64 32). Repoya YAZILMAZ;
     # canlıda Mac'teki .env'den gelir. Boşsa JwtConfig her açılışta rastgele anahtar üretir

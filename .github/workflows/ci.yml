@@ -57,9 +57,12 @@ jobs:
         image: mcr.microsoft.com/mssql/server:2022-latest   # Microsoft'un resmi imajı
         env:
           ACCEPT_EULA: 'Y'                 # lisans sözleşmesini kabul
-          # Yalnızca CI'daki geçici sunucunun şifresi; gerçek bir sisteme ait değil.
-          # İstenirse depo ayarlarında CI_MSSQL_SA_PASSWORD secret'ı ile değiştirilebilir.
-          MSSQL_SA_PASSWORD: ${{ secrets.CI_MSSQL_SA_PASSWORD || 'Ci_Only_Strong!Pass2026' }}
+          # Yalnızca CI'daki geçici sunucunun şifresi; gerçek bir sisteme ait değil ve iş bitince
+          # konteynerle birlikte silinir. Depoya sabit bir parola YAZILMAZ (hocanın uyarısı, issue #23):
+          # CI_MSSQL_SA_PASSWORD secret'ı varsa o, yoksa her çalıştırmaya özel (run_id + deneme no)
+          # üretilen bir değer kullanılır. Büyük/küçük harf, rakam ve sembol içerir; SQL Server'ın
+          # parola karmaşıklığı kuralını karşılar. Aynı ifade aşağıda migrate.py için de tekrarlanır.
+          MSSQL_SA_PASSWORD: ${{ secrets.CI_MSSQL_SA_PASSWORD || format('Ci_{0}_{1}!Aa', github.run_id, github.run_attempt) }}
           MSSQL_COLLATION: Turkish_CI_AS   # sunucu varsayılan karşılaştırma kuralı (bootstrap.sql ile aynı)
         ports:
           - 1433:1433                      # SQL Server'ın standart portu
@@ -74,7 +77,7 @@ jobs:
       # migrate.py bu değişkenlerle bağlanır (bkz. scripts/migrate.py başlığı).
       MSSQL_SERVER: localhost,1433
       MSSQL_USER: sa
-      MSSQL_PASSWORD: ${{ secrets.CI_MSSQL_SA_PASSWORD || 'Ci_Only_Strong!Pass2026' }}
+      MSSQL_PASSWORD: ${{ secrets.CI_MSSQL_SA_PASSWORD || format('Ci_{0}_{1}!Aa', github.run_id, github.run_attempt) }}
       MSSQL_DB: AnadoluHotels
     steps:
       - uses: actions/checkout@v4
