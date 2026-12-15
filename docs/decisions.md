@@ -83,3 +83,8 @@
 | 2026-12-15 | Yönetici formları tek `RecordForm` bileşeni + `useRecordEditor` kancasıyla; PUT'ta okunan `version` gönderilir. | Altı ekranda aynı ekle/düzenle/409 davranışı. | Frontend |
 | 2026-12-15 | Kod alanları (otel, oda tipi, hizmet kodu) düzenlemede kilitli; yalnız yeni kayıtta girilir. | Kod kalıcı tanıtıcı (raporda hizmet kodu, seed eşleşmeleri). | Frontend |
 | 2026-12-15 | ADMIN girişte `/admin`'e gider; resepsiyon ekranlarına menüden otel seçerek girer. | Yöneticinin ana işi raporlar ve tanımlar. | Frontend |
+| 2026-12-15 | Onay e-postası outbox kuyruğundan `EmailOutboxJob` ile gönderilir; sahiplenme `UPDATE TOP ... OUTPUT` + `READPAST`; en çok 3 deneme (5, 10 dk bekleme), sonra FAILED; 10 dk'dan uzun PROCESSING yeniden alınır. | SMTP hatası ödemeyi geri almasın; çift gönderim olmasın; çöken gönderim kaybolmasın. | API, DB |
+| 2026-12-15 | E-posta düz metin, Türkçe, kart bilgisi içermez; gönderen adres `MAIL_USERNAME`. `MAIL_ENABLED=false` iken satırlar PENDING bekler. | Şablon motoru gerekmez; yerelde/CI'da gerçek e-posta gitmesin. | API |
+| 2026-12-15 | Postman koleksiyonu elle değil `postman/build_collection.py` ile üretilir; CI üretilen JSON'un depodakiyle aynı olduğunu denetler. | JSON'a yorum yazılamaz; senaryolar yorumlu ve gözden geçirilebilir kalsın. | Test |
+| 2026-12-15 | CI'da `api` işi: gerçek SQL Server + backend jar'ı (demo profili) + newman. JWT anahtarı ve demo parolası her çalıştırmada rastgele. CI'da uygulama `sa` ile bağlanır. | Hocanın senaryoları her PR'da gerçek sistemde kanıtlansın; depoda sabit sır olmasın. | Test, CI |
+| 2026-12-15 | Depoda sabit SA parolası kalmadı: arşiv compose `:?` biçimine çevrildi, CI parolası secret ya da çalıştırmaya özel değer. | Hocanın issue #23 uyarısı. | Güvenlik |
