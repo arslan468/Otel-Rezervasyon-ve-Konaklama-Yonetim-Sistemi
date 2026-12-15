@@ -284,3 +284,26 @@ Her gün iki commit'ten sonra güncellenir. "Nasıl anlatırım" kısmı sunum h
 - İşlem geçmişini kim yazıyor, silinebilir mi? Yalnız `tr_reservations_audit` ve `tr_payments_audit` trigger'ları yazar; uygulamada yazma/silme yolu yok.
 
 **Sıradaki ilk komut (Gün 16):** `cd backend && ./mvnw -B verify` ve `cd frontend && npm run build`; ardından uçtan uca test senaryoları ve rapor hazırlığı (roadmap Gün 16–18).
+
+## Gün 16 — 15 Aralık 2026 (takvim 6 gün önde; test ve savunma hazırlığı)
+
+**Alp:** Rezervasyon onay e-postası. Ödeme prosedürü e-postayı zaten kuyruğa yazıyordu (`email_outbox`, V006). Şimdi `EmailOutboxJob` dakikada bir kuyruğu işler: satırı atomik olarak sahiplenir (`UPDATE TOP ... OUTPUT` + `READPAST`), Gmail SMTP ile Türkçe düz metin e-posta gönderir, başarılıysa SENT, hata olursa 5 ve 10 dk sonra yeniden dener, 3. hatada FAILED. `MAIL_ENABLED=true` olmadan çalışmaz. Yeni SQL testi `13_email_outbox.sql`. Hocanın SA parolası uyarısı için arşivdeki eski compose dosyası ve CI'daki sabit parola temizlendi.
+
+**Efe:** Postman koleksiyonu (`postman/`, 32 istek, 4 klasör): 401/403 ve üç tür JWT kurcalama, 409 çakışma, ödeme ve check-out ROLLBACK kanıtları. Koleksiyon yorumlu `build_collection.py` betiğinden üretilir. CI'a `api` işi eklendi: gerçek SQL Server + gerçek backend jar'ı + newman. `docs/test-report.md` ve hocanın issue #23 sorularına cevaplar: `docs/savunma-notlari.md`.
+
+**Kontrol:** `./mvnw verify` 114 test geçti. Koleksiyondaki 38 betik `node --check` ile denetlendi. SQL ve API testleri CI'da.
+
+**Uçtan uca testin yakaladığı hatalar (düzeltildi):**
+- Turkish_CI_AS'ta `LOWER('IST')` noktasız ı ile "ıst" verir. Demo misafir e-postası "misafirıst1@..." olmuştu, demo misafir hesabı açılamıyordu. Küçültme artık `COLLATE Latin1_General_100_CI_AS` ile.
+- Seed sabah çalışınca bugünkü girişlerin check-in saati (14.00) gelecekte kalıyordu. Check-out anı check-in'den önce düşüp `CK_stays_checkout_after_checkin`'e takılıyordu (500). Gelecek zamanlar artık "şimdi"den biraz öncesine çekiliyor; çıkış < temizlik < aynı odaya giriş sırası korunuyor.
+- Ayrıca var olmayan bir adrese istek 500 dönüyordu; artık 404 `NOT_FOUND` (yanlış HTTP yöntemi 405). `GlobalExceptionHandler`.
+- Anlatım: birim testleri veritabanını taklit ettiği için bu hataları göremezdi; gerçek SQL Server + gerçek backend üzerinde koşan Postman testi yakaladı.
+
+**Nasıl anlatırım:**
+- E-posta neden ödemeyle aynı anda gönderilmiyor? Outbox deseni: ödeme transaction'ı yalnız kuyruğa yazar. Gmail çökse de onay geri alınmaz. Ödeme geri alınırsa kuyruk satırı da hiç oluşmaz.
+- İki backend aynı e-postayı iki kez gönderebilir mi? Hayır: sahiplenme tek cümle, `READPAST` başka işin kilitlediği satırı atlar.
+- Backend gönderim sırasında kapanırsa? Satır PROCESSING'de kalır. 10 dk sonra "takılmış" sayılıp yeniden alınır.
+- Süre dolumu ve no-show neden farklı tetikleniyor? `docs/savunma-notlari.md` bölüm 3.
+- JWT kurcalama nasıl gösterilir? `docs/savunma-notlari.md` bölüm 5 (Postman 02 klasörü).
+
+**Sıradaki ilk komut (Gün 17):** README ve kurulum dokümanını güncelle, final ER diyagramı, `docs/` altında final rapor ve video senaryosu (roadmap Gün 17).

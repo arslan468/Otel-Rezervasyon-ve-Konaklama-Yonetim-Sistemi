@@ -1,0 +1,1783 @@
+{
+  "info": {
+    "name": "Anadolu Hotels API",
+    "description": "Otel Rezervasyon ve Konaklama Yönetim Sistemi uçtan uca senaryoları. Sıra önemlidir: klasörleri yukarıdan aşağı Collection Runner ile çalıştırın. Bu dosya postman/build_collection.py ile üretilir; elle düzenlemeyin.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// İstanbul (UTC+3, yaz saati yok) takvim günü; sunucu da İstanbul gününe göre karar verir.",
+          "function istanbulDate(offsetDays) {",
+          "    const d = new Date(Date.now() + 3 * 3600 * 1000 + offsetDays * 86400 * 1000);",
+          "    return d.toISOString().slice(0, 10);",
+          "}",
+          "// Koleksiyon çalıştırması başına bir kez: 120–300 gün sonrası, 1 gece.",
+          "if (!pm.collectionVariables.get(\"stayOffset\")) {",
+          "    pm.collectionVariables.set(\"stayOffset\", String(120 + Math.floor(Math.random() * 180)));",
+          "}",
+          "const off = Number(pm.collectionVariables.get(\"stayOffset\"));",
+          "pm.collectionVariables.set(\"checkIn\", istanbulDate(off));",
+          "pm.collectionVariables.set(\"checkOut\", istanbulDate(off + 1));"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "guestToken",
+      "value": ""
+    },
+    {
+      "key": "receptionToken",
+      "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "hotelId",
+      "value": ""
+    },
+    {
+      "key": "roomTypeId",
+      "value": ""
+    },
+    {
+      "key": "reservationId",
+      "value": ""
+    },
+    {
+      "key": "roomAmount",
+      "value": ""
+    },
+    {
+      "key": "payKey",
+      "value": ""
+    },
+    {
+      "key": "stayId",
+      "value": ""
+    },
+    {
+      "key": "stayReservationId",
+      "value": ""
+    },
+    {
+      "key": "balance",
+      "value": ""
+    },
+    {
+      "key": "stayOffset",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Sağlık ve giriş",
+      "description": "Backend ayakta mı, demo hesaplarla giriş ve yeni misafir kaydı. Demo hesapları DemoAccountInitializer (demo profili) oluşturur; parola ortamdaki demoPassword.",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "health"
+              ]
+            },
+            "description": "Kimlik gerektirmeyen uç (SecurityConfig permitAll). Veritabanı bağlantısını da kontrol eder."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 ve UP\", () => { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Misafir girişi",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "misafir@anadoluhotels.local (GUEST). Token 60 dk geçerli (JwtConfig).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{guestEmail}}\",\n  \"password\": \"{{demoPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Giriş başarılı (200)\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Bearer token döndü\", () => pm.expect(body.accessToken).to.be.a(\"string\"));",
+                  "// Sonraki istekler bu token'ı Authorization başlığında kullanır.",
+                  "pm.collectionVariables.set(\"guestToken\", body.accessToken);",
+                  "pm.collectionVariables.set(\"guestTokenUser\", JSON.stringify(body.user));",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Resepsiyon (İstanbul) girişi",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "resepsiyon.ist@anadoluhotels.local (RECEPTION, İstanbul oteli).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{receptionEmail}}\",\n  \"password\": \"{{demoPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Giriş başarılı (200)\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Bearer token döndü\", () => pm.expect(body.accessToken).to.be.a(\"string\"));",
+                  "// Sonraki istekler bu token'ı Authorization başlığında kullanır.",
+                  "pm.collectionVariables.set(\"receptionToken\", body.accessToken);",
+                  "pm.collectionVariables.set(\"receptionTokenUser\", JSON.stringify(body.user));",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Yönetici girişi",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "yonetici@anadoluhotels.local (ADMIN).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{demoPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Giriş başarılı (200)\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Bearer token döndü\", () => pm.expect(body.accessToken).to.be.a(\"string\"));",
+                  "// Sonraki istekler bu token'ı Authorization başlığında kullanır.",
+                  "pm.collectionVariables.set(\"adminToken\", body.accessToken);",
+                  "pm.collectionVariables.set(\"adminTokenUser\", JSON.stringify(body.user));",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Yeni misafir kaydı",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Rastgele e-posta ve belge no ile kayıt (her çalıştırmada yeni). Parola kuralı: 10–72 ASCII karakter (AuthDtos.RegisterRequest).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Postman\",\n  \"lastName\": \"Deneme\",\n  \"documentType\": \"PASSPORT\",\n  \"documentCountry\": \"TR\",\n  \"documentNumber\": \"{{newGuestDoc}}\",\n  \"birthDate\": \"1995-05-05\",\n  \"phone\": \"+905550000000\",\n  \"email\": \"{{newGuestEmail}}\",\n  \"password\": \"Postman-Deneme-2026\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const n = Date.now();",
+                  "pm.collectionVariables.set(\"newGuestEmail\", \"postman\" + n + \"@ornek.local\");",
+                  "pm.collectionVariables.set(\"newGuestDoc\", \"P\" + String(n).slice(-9));",
+                  ""
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Kayıt 201/200\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                  "pm.test(\"Rol GUEST\", () => pm.expect(pm.response.json().user.role).to.eql(\"GUEST\"));",
+                  ""
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 Yetki - 401, 403 ve JWT kurcalama",
+      "description": "Kimliksiz istek 401, yanlış rol 403, kurcalanmış token 401. Canlı gösterimde 'Kurcalanmış JWT' isteklerinin Pre-request sekmesi açılıp token'ın nasıl değiştirildiği gösterilir. Kurallar: SecurityConfig (URL-rol eşlemesi), RestSecurityHandlers (401/403 gövdesi), JwtTokenService (HS256 imza + iss + exp doğrulaması).",
+      "item": [
+        {
+          "name": "Token yok -> 401",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me/reservations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "reservations"
+              ]
+            },
+            "description": "Authorization başlığı yok. Spring Security isteği controller'a hiç ulaştırmaz."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401 döner\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Hata kodu UNAUTHENTICATED\", () => pm.expect(pm.response.json().code).to.eql(\"UNAUTHENTICATED\"));",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kurcalanmış JWT: imza değişti -> 401",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tamperedToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me/reservations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "reservations"
+              ]
+            },
+            "description": "Geçerli misafir token'ının imzasının İLK karakteri değiştirilir. (Son karakter seçilmez: base64url'de son karakterin bazı bitleri dolgu bitidir, imzayı değiştirmeyebilir; JwtTokenServiceTest'teki düzeltmenin nedeni de budur.)"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// base64url <-> JSON çevirileri (Postman'ın sandbox'ında atob/btoa vardır).",
+                  "function b64urlDecode(s) {",
+                  "    s = s.replace(/-/g, \"+\").replace(/_/g, \"/\");",
+                  "    while (s.length % 4) s += \"=\";",
+                  "    return decodeURIComponent(escape(atob(s)));",
+                  "}",
+                  "function b64urlEncode(str) {",
+                  "    return btoa(unescape(encodeURIComponent(str))).replace(/\\+/g, \"-\").replace(/\\//g, \"_\").replace(/=+$/, \"\");",
+                  "}",
+                  "const parts = pm.collectionVariables.get(\"guestToken\").split(\".\");",
+                  "",
+                  "                const sig = parts[2];",
+                  "                const first = sig[0] === \"A\" ? \"B\" : \"A\";",
+                  "                pm.collectionVariables.set(\"tamperedToken\", parts[0] + \".\" + parts[1] + \".\" + first + sig.slice(1));",
+                  "            "
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401 döner\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Hata kodu UNAUTHENTICATED\", () => pm.expect(pm.response.json().code).to.eql(\"UNAUTHENTICATED\"));",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kurcalanmış JWT: rol ADMIN yapıldı -> 401",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{roleTamperedToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/reports/monthly?year=2026",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "reports",
+                "monthly"
+              ],
+              "query": [
+                {
+                  "key": "year",
+                  "value": "2026"
+                }
+              ]
+            },
+            "description": "Saldırgan senaryosu: token'ın gövdesindeki role=GUEST, ADMIN yapılır, imza aynı bırakılır. Gövde değiştiği için imza artık tutmaz; sunucu 403 bile demez, token'ı hiç tanımaz (401). Rol bilgisine bu yüzden güvenilebilir."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// base64url <-> JSON çevirileri (Postman'ın sandbox'ında atob/btoa vardır).",
+                  "function b64urlDecode(s) {",
+                  "    s = s.replace(/-/g, \"+\").replace(/_/g, \"/\");",
+                  "    while (s.length % 4) s += \"=\";",
+                  "    return decodeURIComponent(escape(atob(s)));",
+                  "}",
+                  "function b64urlEncode(str) {",
+                  "    return btoa(unescape(encodeURIComponent(str))).replace(/\\+/g, \"-\").replace(/\\//g, \"_\").replace(/=+$/, \"\");",
+                  "}",
+                  "const parts = pm.collectionVariables.get(\"guestToken\").split(\".\");",
+                  "",
+                  "                const payload = JSON.parse(b64urlDecode(parts[1]));",
+                  "                payload.role = \"ADMIN\";",
+                  "                pm.collectionVariables.set(\"roleTamperedToken\",",
+                  "                    parts[0] + \".\" + b64urlEncode(JSON.stringify(payload)) + \".\" + parts[2]);",
+                  "            "
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401 döner\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Hata kodu UNAUTHENTICATED\", () => pm.expect(pm.response.json().code).to.eql(\"UNAUTHENTICATED\"));",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kurcalanmış JWT: alg=none -> 401",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{noneAlgToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me/reservations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "reservations"
+              ]
+            },
+            "description": "Bilinen JWT saldırısı: başlık {\"alg\":\"none\"} yapılır ve imza silinir. Sunucu yalnız HS256 kabul ettiği için reddeder (JwtConfig: NimbusJwtDecoder + MacAlgorithm.HS256)."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// base64url <-> JSON çevirileri (Postman'ın sandbox'ında atob/btoa vardır).",
+                  "function b64urlDecode(s) {",
+                  "    s = s.replace(/-/g, \"+\").replace(/_/g, \"/\");",
+                  "    while (s.length % 4) s += \"=\";",
+                  "    return decodeURIComponent(escape(atob(s)));",
+                  "}",
+                  "function b64urlEncode(str) {",
+                  "    return btoa(unescape(encodeURIComponent(str))).replace(/\\+/g, \"-\").replace(/\\//g, \"_\").replace(/=+$/, \"\");",
+                  "}",
+                  "const parts = pm.collectionVariables.get(\"guestToken\").split(\".\");",
+                  "",
+                  "                const header = b64urlEncode(JSON.stringify({ alg: \"none\", typ: \"JWT\" }));",
+                  "                pm.collectionVariables.set(\"noneAlgToken\", header + \".\" + parts[1] + \".\");",
+                  "            "
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401 döner\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Hata kodu UNAUTHENTICATED\", () => pm.expect(pm.response.json().code).to.eql(\"UNAUTHENTICATED\"));",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Misafir -> yönetici raporu: 403",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{guestToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/reports/monthly?year=2026",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "reports",
+                "monthly"
+              ],
+              "query": [
+                {
+                  "key": "year",
+                  "value": "2026"
+                }
+              ]
+            },
+            "description": "Token geçerli ama rol GUEST; /admin/** yalnız ADMIN (SecurityConfig)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403 döner\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Hata kodu FORBIDDEN\", () => pm.expect(pm.response.json().code).to.eql(\"FORBIDDEN\"));",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Misafir -> resepsiyon oda panosu: 403",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{guestToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reception/rooms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reception",
+                "rooms"
+              ]
+            },
+            "description": "/reception/** yalnız RECEPTION ve ADMIN."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403 döner\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Hata kodu FORBIDDEN\", () => pm.expect(pm.response.json().code).to.eql(\"FORBIDDEN\"));",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Resepsiyon -> personel listesi: 403",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{receptionToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/staff",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "staff"
+              ]
+            },
+            "description": "Resepsiyonist personel yönetimine erişemez (yalnız ADMIN)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403 döner\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Hata kodu FORBIDDEN\", () => pm.expect(pm.response.json().code).to.eql(\"FORBIDDEN\"));",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kontrol: geçerli token -> 200",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{guestToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Aynı token kurcalanmadan gönderilince kabul edilir; yani 401'lerin nedeni kurcalamadır."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Rol GUEST\", () => pm.expect(pm.response.json().role).to.eql(\"GUEST\"));",
+                  ""
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 Rezervasyon, ödeme ve 409 çakışma",
+      "description": "İstanbul otelinin Suit tipi (4 oda) seçilir. Önce bir rezervasyon yapılır ve ödenir; sonra aynı tarihe odalar dolana kadar blokaj alınır, son istek 409 ROOM_UNAVAILABLE döner. Çakışmayı V003 room_night_locks tablosunun (room_id, night_date) PRIMARY KEY'i ve V005 usp_create_reservation_hold'daki UPDLOCK/HOLDLOCK engeller.",
+      "item": [
+        {
+          "name": "Oteller -> İstanbul",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/hotels",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "hotels"
+              ]
+            },
+            "description": "Herkese açık katalog. Kodu IST olan otelin id'si saklanır."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "const ist = pm.response.json().find(h => h.code === \"IST\");",
+                  "pm.test(\"İstanbul oteli var\", () => pm.expect(ist).to.be.an(\"object\"));",
+                  "pm.collectionVariables.set(\"hotelId\", ist.id);",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Oda tipleri -> Suit",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/hotels/{{hotelId}}/room-types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "hotels",
+                "{{hotelId}}",
+                "room-types"
+              ]
+            },
+            "description": "SUITE kodlu oda tipi (otel başına 4 oda; seed/001)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const suite = pm.response.json().find(t => t.code === \"SUITE\");",
+                  "pm.test(\"Suit tipi var\", () => pm.expect(suite).to.be.an(\"object\"));",
+                  "pm.collectionVariables.set(\"roomTypeId\", suite.id);",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Müsaitlik araması",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/availability?hotelId={{hotelId}}&roomTypeId={{roomTypeId}}&checkInDate={{checkIn}}&checkOutDate={{checkOut}}&partySize=2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "availability"
+              ],
+              "query": [
+                {
+                  "key": "hotelId",
+                  "value": "{{hotelId}}"
+                },
+                {
+                  "key": "roomTypeId",
+                  "value": "{{roomTypeId}}"
+                },
+                {
+                  "key": "checkInDate",
+                  "value": "{{checkIn}}"
+                },
+                {
+                  "key": "checkOutDate",
+                  "value": "{{checkOut}}"
+                },
+                {
+                  "key": "partySize",
+                  "value": "2"
+                }
+              ]
+            },
+            "description": "V005 usp_find_available_rooms. Tarihler koleksiyon ön betiğinde rastgele gelecek bir gün."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "const opt = pm.response.json().options.find(o => o.roomTypeId === Number(pm.collectionVariables.get(\"roomTypeId\")));",
+                  "pm.test(\"Suit için boş oda var\", () => pm.expect(opt && opt.availableCount).to.be.above(0));",
+                  "pm.collectionVariables.set(\"availableBefore\", opt ? opt.availableCount : 0);",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rezervasyon (30 dk blokaj)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{guestToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reservations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reservations"
+              ]
+            },
+            "description": "PENDING rezervasyon + oda/gece kilidi. Ödenmezse 30 dk sonra ReservationExpiryJob EXPIRED yapar.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomTypeId\": {{roomTypeId}},\n  \"checkInDate\": \"{{checkIn}}\",\n  \"checkOutDate\": \"{{checkOut}}\",\n  \"partySize\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201 Created\", () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Durum PENDING\", () => pm.expect(r.status).to.eql(\"PENDING\"));",
+                  "pm.collectionVariables.set(\"reservationId\", r.id);",
+                  "pm.collectionVariables.set(\"roomAmount\", r.roomAmount);",
+                  "// Ödemenin idempotency anahtarı: Postman'ın {{$guid}} dinamik değişkeni rastgele UUID üretir.",
+                  "pm.collectionVariables.set(\"payKey\", pm.variables.replaceIn(\"{{$guid}}\"));",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ödeme YANLIŞ tutar -> 400 ve ROLLBACK",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{guestToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reservations/{{reservationId}}/demo-payment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reservations",
+                "{{reservationId}}",
+                "demo-payment"
+              ]
+            },
+            "description": "Parça toplamı oda bedeline eşit değil -> 400 PAYMENT_AMOUNT_MISMATCH.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idempotencyKey\": \"{{wrongKey}}\",\n  \"parts\": [\n    {\n      \"methodCode\": \"CARD\",\n      \"amount\": \"{{wrongAmount}}\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Bilerek 1 TL eksik: usp_pay_reservation 51004 fırlatır, transaction geri alınır.",
+                  "const cents = Math.round(parseFloat(pm.collectionVariables.get(\"roomAmount\")) * 100) - 100;",
+                  "pm.collectionVariables.set(\"wrongAmount\", (cents / 100).toFixed(2));",
+                  "pm.collectionVariables.set(\"wrongKey\", pm.variables.replaceIn(\"{{$guid}}\"));",
+                  ""
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400 döner\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Hata kodu PAYMENT_AMOUNT_MISMATCH\", () => pm.expect(pm.response.json().code).to.eql(\"PAYMENT_AMOUNT_MISMATCH\"));",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kanıt: rezervasyon hâlâ PENDING, ödeme yok",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{guestToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reservations/{{reservationId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reservations",
+                "{{reservationId}}"
+              ]
+            },
+            "description": "Başarısız ödemenin hiçbir izi yok: durum PENDING, ödenen tutar 0 (ROLLBACK)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Durum değişmedi: PENDING\", () => pm.expect(pm.response.json().status).to.eql(\"PENDING\"));",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ödeme doğru tutar -> CONFIRMED",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{guestToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reservations/{{reservationId}}/demo-payment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reservations",
+                "{{reservationId}}",
+                "demo-payment"
+              ]
+            },
+            "description": "Tek transaction: ödeme satırı + CONFIRMED + onay e-postası kuyruğa (email_outbox).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idempotencyKey\": \"{{payKey}}\",\n  \"parts\": [\n    {\n      \"methodCode\": \"CARD\",\n      \"amount\": \"{{roomAmount}}\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"CONFIRMED\", () => pm.expect(pm.response.json().status).to.eql(\"CONFIRMED\"));",
+                  "pm.collectionVariables.set(\"firstOperationId\", pm.response.json().operationId);",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Aynı ödeme tekrar (idempotent)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{guestToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reservations/{{reservationId}}/demo-payment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reservations",
+                "{{reservationId}}",
+                "demo-payment"
+              ]
+            },
+            "description": "Ağ koptu, 'Öde'ye iki kez basıldı: aynı anahtar -> ikinci tahsilat yok, aynı işlem döner.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idempotencyKey\": \"{{payKey}}\",\n  \"parts\": [\n    {\n      \"methodCode\": \"CARD\",\n      \"amount\": \"{{roomAmount}}\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Aynı ödeme işlemi\", () =>",
+                  "    pm.expect(pm.response.json().operationId).to.eql(pm.collectionVariables.get(\"firstOperationId\")));",
+                  "// İkinci tahsilat olsaydı net ödenen oda bedelinin iki katı olurdu.",
+                  "pm.test(\"Tek tahsilat: net ödenen = oda bedeli\", () =>",
+                  "    pm.expect(pm.response.json().netPaidAmount).to.eql(pm.collectionVariables.get(\"roomAmount\")));",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Odalar dolana kadar blokaj -> 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{guestToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reservations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reservations"
+              ]
+            },
+            "description": "Aynı tarih ve oda tipine tekrar tekrar blokaj alınır (Runner'da kendini yeniden çağırır). 4 Suit odanın hepsi kilitlenince sonraki istek 409 ROOM_UNAVAILABLE döner: aynı oda aynı geceye iki kez satılamaz. Tek tek çalıştırılırsa birkaç kez Send'e basın.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomTypeId\": {{roomTypeId}},\n  \"checkInDate\": \"{{checkIn}}\",\n  \"checkOutDate\": \"{{checkOut}}\",\n  \"partySize\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const tries = Number(pm.collectionVariables.get(\"fillTries\") || 0) + 1;",
+                  "pm.collectionVariables.set(\"fillTries\", tries);",
+                  "if (pm.response.code === 201 && tries < 10) {",
+                  "    // Hâlâ boş oda var: aynı isteği tekrar çalıştır (yalnız Collection Runner/newman'da etkili).",
+                  "    postman.setNextRequest(\"Odalar dolana kadar blokaj -> 409\");",
+                  "} else {",
+                  "    pm.collectionVariables.unset(\"fillTries\");",
+                  "    pm.test(\"Son yanıt 409 ROOM_UNAVAILABLE\", () => {",
+                  "        pm.response.to.have.status(409);",
+                  "        pm.expect(pm.response.json().code).to.eql(\"ROOM_UNAVAILABLE\");",
+                  "    });",
+                  "}",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kanıt: Suit için boş oda kalmadı",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/availability?hotelId={{hotelId}}&roomTypeId={{roomTypeId}}&checkInDate={{checkIn}}&checkOutDate={{checkOut}}&partySize=2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "availability"
+              ],
+              "query": [
+                {
+                  "key": "hotelId",
+                  "value": "{{hotelId}}"
+                },
+                {
+                  "key": "roomTypeId",
+                  "value": "{{roomTypeId}}"
+                },
+                {
+                  "key": "checkInDate",
+                  "value": "{{checkIn}}"
+                },
+                {
+                  "key": "checkOutDate",
+                  "value": "{{checkOut}}"
+                },
+                {
+                  "key": "partySize",
+                  "value": "2"
+                }
+              ]
+            },
+            "description": "Arama da aynı kilit tablosuna baktığı için Suit artık listelenmez (veya 0 oda)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const opt = pm.response.json().options.find(o => o.roomTypeId === Number(pm.collectionVariables.get(\"roomTypeId\")));",
+                  "pm.test(\"Boş Suit yok\", () => pm.expect(opt ? opt.availableCount : 0).to.eql(0));",
+                  ""
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 Check-out ROLLBACK",
+      "description": "Demo verisindeki açık bir İstanbul konaklaması bulunur. Yanlış tutarla check-out denenir: usp_check_out (V008) ödeme, konaklama kapanışı, rezervasyon COMPLETED ve oda CLEANING yazmalarını TEK transaction'da yapar; 51004 hatasında hepsi geri alınır. Ardından üç kanıt isteği hiçbir şeyin değişmediğini gösterir. Veritabanı tarafındaki kanıt: database/tests/10_check_out_and_rollback.sql (önce/sonra karşılaştırması CI günlüğünde).",
+      "item": [
+        {
+          "name": "Açık konaklama bul (CHECKED_IN)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{receptionToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reception/reservations?status=CHECKED_IN&size=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reception",
+                "reservations"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "CHECKED_IN"
+                },
+                {
+                  "key": "size",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "Resepsiyonist yalnız kendi otelini görür (fn_actor_can_act)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "const first = pm.response.json().items[0];",
+                  "pm.test(\"Açık konaklama var (demo verisi)\", () => pm.expect(first).to.be.an(\"object\"));",
+                  "pm.collectionVariables.set(\"stayReservationId\", first.id);",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Konaklama kaydı",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{receptionToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reception/reservations/{{stayReservationId}}/stay",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reception",
+                "reservations",
+                "{{stayReservationId}}",
+                "stay"
+              ]
+            },
+            "description": "stayId ve oda numarası saklanır."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const s = pm.response.json();",
+                  "pm.test(\"Çıkış yapılmamış\", () => pm.expect(s.actualCheckOutAt).to.eql(null));",
+                  "pm.collectionVariables.set(\"stayId\", s.id);",
+                  "pm.collectionVariables.set(\"stayRoomNumber\", s.roomNumber);",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hesap (bakiye)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{receptionToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reception/stays/{{stayId}}/bill",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reception",
+                "stays",
+                "{{stayId}}",
+                "bill"
+              ]
+            },
+            "description": "fn_stay_bill: oda + ek hizmet + düzeltme - ödenen = bakiye."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.response.json();",
+                  "pm.collectionVariables.set(\"balance\", b.balanceAmount);",
+                  "pm.collectionVariables.set(\"billTotalBefore\", b.totalAmount);",
+                  "// Yanlış tutar: bakiye + 1 TL (bakiye 0 olsa da toplam tutmaz).",
+                  "const cents = Math.round(parseFloat(b.balanceAmount) * 100) + 100;",
+                  "pm.collectionVariables.set(\"wrongCheckoutAmount\", (cents / 100).toFixed(2));",
+                  "pm.collectionVariables.set(\"checkoutKey\", pm.variables.replaceIn(\"{{$guid}}\"));",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Check-out YANLIŞ tutar -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{receptionToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reception/stays/{{stayId}}/check-out",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reception",
+                "stays",
+                "{{stayId}}",
+                "check-out"
+              ]
+            },
+            "description": "Tahsilat bakiyeye eşit değil -> 51004 -> 400 PAYMENT_AMOUNT_MISMATCH; transaction geri alınır.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lateCheckout\": false,\n  \"idempotencyKey\": \"{{checkoutKey}}\",\n  \"parts\": [\n    {\n      \"methodCode\": \"CASH\",\n      \"amount\": \"{{wrongCheckoutAmount}}\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400 döner\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Hata kodu PAYMENT_AMOUNT_MISMATCH\", () => pm.expect(pm.response.json().code).to.eql(\"PAYMENT_AMOUNT_MISMATCH\"));",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kanıt 1: konaklama hâlâ açık",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{receptionToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reception/reservations/{{stayReservationId}}/stay",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reception",
+                "reservations",
+                "{{stayReservationId}}",
+                "stay"
+              ]
+            },
+            "description": "actualCheckOutAt hâlâ boş."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Çıkış zamanı yazılmadı\", () => pm.expect(pm.response.json().actualCheckOutAt).to.eql(null));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kanıt 2: rezervasyon hâlâ CHECKED_IN",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{receptionToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reservations/{{stayReservationId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reservations",
+                "{{stayReservationId}}"
+              ]
+            },
+            "description": "Durum COMPLETED'a geçmedi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"CHECKED_IN\", () => pm.expect(pm.response.json().status).to.eql(\"CHECKED_IN\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kanıt 3: hesap aynı",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{receptionToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reception/stays/{{stayId}}/bill",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reception",
+                "stays",
+                "{{stayId}}",
+                "bill"
+              ]
+            },
+            "description": "Bakiye ve toplam değişmedi; yarım ödeme satırı yok."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.response.json();",
+                  "pm.test(\"Bakiye aynı\", () => pm.expect(b.balanceAmount).to.eql(pm.collectionVariables.get(\"balance\")));",
+                  "pm.test(\"Toplam aynı\", () => pm.expect(b.totalAmount).to.eql(pm.collectionVariables.get(\"billTotalBefore\")));",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kanıt 4: oda hâlâ OCCUPIED",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{receptionToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reception/rooms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reception",
+                "rooms"
+              ]
+            },
+            "description": "Oda durumunu trigger yönetir (V007 tr_stays_room_status); check-out geri alındığı için CLEANING olmadı."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const room = pm.response.json().find(r => r.roomNumber === pm.collectionVariables.get(\"stayRoomNumber\"));",
+                  "pm.test(\"Oda OCCUPIED\", () => pm.expect(room.status).to.eql(\"OCCUPIED\"));",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "(İsteğe bağlı) Doğru tutarla check-out",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{receptionToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reception/stays/{{stayId}}/check-out",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reception",
+                "stays",
+                "{{stayId}}",
+                "check-out"
+              ]
+            },
+            "description": "Demo verisindeki bir konaklamayı kapatır (geri alınamaz). Sunumda karşılaştırma için: aynı istek doğru tutarla 200 döner, rezervasyon COMPLETED, oda CLEANING olur.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lateCheckout\": false,\n  \"idempotencyKey\": \"{{checkoutKey2}}\",\n  \"parts\": {{checkoutParts}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Bakiye 0 ise parça gönderilmez (CheckoutRequest açıklaması).",
+                  "const bal = pm.collectionVariables.get(\"balance\");",
+                  "pm.collectionVariables.set(\"checkoutParts\", parseFloat(bal) > 0",
+                  "    ? JSON.stringify([{ methodCode: \"CASH\", amount: bal }]) : \"[]\");",
+                  "pm.collectionVariables.set(\"checkoutKey2\", pm.variables.replaceIn(\"{{$guid}}\"));",
+                  ""
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"COMPLETED + CLEANING\", () => {",
+                  "    pm.expect(r.reservationStatus).to.eql(\"COMPLETED\");",
+                  "    pm.expect(r.roomStatus).to.eql(\"CLEANING\");",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

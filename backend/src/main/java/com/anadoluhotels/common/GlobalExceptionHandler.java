@@ -10,12 +10,14 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * Bütün controller'lardan fırlayan hataları tek bir yerde yakalayıp ApiError JSON'una çevirir.
@@ -89,6 +91,20 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiError> handleUnreadable(HttpMessageNotReadableException ex) {
         return build(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "İstek gövdesi okunamadı (geçersiz JSON).", List.of());
+    }
+
+    // Var olmayan adres (ör. yanlış yazılmış /api/v1/...): 500 değil 404 olmalı. Spring 6.1+ eşleşmeyen
+    // yolu statik dosya sanıp NoResourceFoundException fırlatır; aşağıdaki genel Exception yakalayıcısı
+    // bunu "beklenmeyen hata" sayıyordu. 16. günde Postman uçtan uca testi yakaladı.
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ApiError> handleNoResource(NoResourceFoundException ex) {
+        return build(HttpStatus.NOT_FOUND, "NOT_FOUND", "İstenen adres bulunamadı.", List.of());
+    }
+
+    // Adres var ama yöntem yanlış (ör. POST yerine GET): 405. Aynı nedenle 500'e düşmesin.
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiError> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex) {
+        return build(HttpStatus.METHOD_NOT_ALLOWED, "METHOD_NOT_ALLOWED", "Bu adres bu HTTP yöntemini desteklemiyor.", List.of());
     }
 
     // Beklenmeyen her şey (NullPointer, SQL hatası vb.) en son buraya düşer.

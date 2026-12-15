@@ -80,7 +80,7 @@ odbcinst -q -d
    - **Database name:** `<default>` (veya `master`)
    - **Authentication type:** `SQL Login`
    - **User name:** `sa`
-   - **Password:** `OtelProje2026!GucluSifre`
+   - **Password:** `.env` dosyasındaki `MSSQL_SA_PASSWORD` değeri (parola dokümana yazılmaz)
    - **Save Password:** `Yes`
    - **Profile Name:** `OtelDB_Yerel_SA`
    - **Trust server certificate:** `True` (Docker kendinden imzalı SSL sertifikası kullandığı için bu ayar mutlaka True olmalıdır).

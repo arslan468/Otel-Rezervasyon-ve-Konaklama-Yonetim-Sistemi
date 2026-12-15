@@ -50,4 +50,24 @@ class GlobalExceptionHandlerTest {
         assertThat(response.getBody().message()).doesNotContain("secret_table");      // tablo adı sızmamalı
         assertThat(response.getBody().traceId()).isNotBlank();                       // log eşleştirme için traceId olmalı
     }
+
+    @Test
+    void unknownPathIs404NotInternalError() {
+        // Yanlış yazılmış adres "beklenmeyen hata" (500) değil, 404 NOT_FOUND olmalı.
+        ResponseEntity<ApiError> response = handler.handleNoResource(
+                new org.springframework.web.servlet.resource.NoResourceFoundException(
+                        org.springframework.http.HttpMethod.POST, "/api/v1/yok", "api/v1/yok"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(response.getBody().code()).isEqualTo("NOT_FOUND");
+    }
+
+    @Test
+    void wrongMethodIs405() {
+        ResponseEntity<ApiError> response = handler.handleMethodNotSupported(
+                new org.springframework.web.HttpRequestMethodNotSupportedException("DELETE"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.METHOD_NOT_ALLOWED);
+        assertThat(response.getBody().code()).isEqualTo("METHOD_NOT_ALLOWED");
+    }
 }

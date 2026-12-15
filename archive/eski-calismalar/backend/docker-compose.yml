@@ -29,8 +29,10 @@ services:
     environment:
       # Microsoft Son Kullanıcı Lisans Sözleşmesini (EULA) kabul ettiğimizi belirtir (Y: Yes)
       - ACCEPT_EULA=Y
-      # Sistem yöneticisi (sa) parolası: .env dosyasından okunur, yoksa güvenli varsayılan kullanılır
-      - MSSQL_SA_PASSWORD=${MSSQL_SA_PASSWORD:-OtelProje2026!GucluSifre}
+      # Sistem yöneticisi (sa) parolası YALNIZCA .env dosyasından okunur; varsayılan parola YOKTUR.
+      # (Hocanın uyarısı, issue #23: dosyaya yazılmış varsayılan parola herkesin görebileceği bir
+      # sırdır. ":?" biçimi değişken tanımlı değilse compose'u hata mesajıyla durdurur.)
+      - MSSQL_SA_PASSWORD=${MSSQL_SA_PASSWORD:?MSSQL_SA_PASSWORD .env dosyasında tanımlı olmalı}
       # Sunucu düzeyinde Türkçe karakter ve harf büyüklüğü duyarsız sıralama (collation) kuralı
       # Bu ayar tempdb ve sistem tablolarının Türkçe collation ile çalışmasını sağlar (Collation conflict önlenir)
       - MSSQL_COLLATION=Turkish_CI_AS
@@ -47,7 +49,7 @@ services:
     # Sunucunun sorgu kabul etmeye hazır olup olmadığını denetleyen sağlık kontrolü
     healthcheck:
       # sqlcmd aracıyla yerel bağlantı testi yapılır; -C güvenilmeyen sertifikayı onaylar
-      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$${MSSQL_SA_PASSWORD:-OtelProje2026!GucluSifre}\" -Q \"SELECT 1\" -C || exit 1"]
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q \"SELECT 1\" -C || exit 1"]
       # İlk kontrol için sunucunun açılmasını bekleme süresi
       interval: 10s
       # Komutun zaman aşımına uğrama süresi

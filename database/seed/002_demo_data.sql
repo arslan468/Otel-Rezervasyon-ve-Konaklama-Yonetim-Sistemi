@@ -85,7 +85,10 @@ SELECT f.name, l.name, 'NATIONAL_ID', 'TR',
        CONCAT('1', RIGHT(CONCAT('000', h.id), 3), RIGHT(CONCAT('0000000', g.value), 7)),
        DATEADD(day, (h.id * 997 + g.value * 389) % 18000, '1955-01-01'),      -- 1955–2004 arası doğum
        CONCAT(N'+90 530 ', RIGHT(CONCAT('000', h.id), 3), N' ', RIGHT(CONCAT('0000', g.value), 4)),
-       CONCAT(N'misafir', LOWER(h.code), g.value, N'@ornek.local')
+       -- COLLATE Latin1: Turkish_CI_AS'ta LOWER('I') noktasız 'ı' verir ("misafirıst1"); demo
+       -- misafir hesabı (DemoAccountInitializer) "misafirist1@ornek.local" arar. Kod ASCII kalsın diye
+       -- küçültme Türkçe olmayan kuralla yapılır. (16. günde CI'daki Postman testi yakaladı.)
+       CONCAT(N'misafir', LOWER(h.code COLLATE Latin1_General_100_CI_AS), g.value, N'@ornek.local')
 FROM dbo.hotels AS h
 CROSS APPLY GENERATE_SERIES(1, 50) AS g
 JOIN @first AS f ON f.i = (h.id + g.value) % 12
@@ -276,10 +279,15 @@ DECLARE @k int = 0;
 WHILE @k <= 9
 BEGIN
     -- 7a) Check-in: giriş günü 14.00 İstanbul (= 11.00 UTC). Trigger odayı OCCUPIED yapar.
+    --     Bugün giriş yapan ve seed 14.00'ten ÖNCE çalışıyorsa 14.00 gelecekte kalır; o zaman
+    --     check-in "30 dk önce" sayılır. Yoksa check-out anı (şimdi) check-in'den önce kalır ve
+    --     CK_stays_checkout_after_checkin ihlal edilirdi (16. günde CI'daki Postman testi yakaladı).
     INSERT INTO dbo.stays (reservation_id, actual_check_in_at, check_in_staff_id, created_at)
-    SELECT p.res_id, DATEADD(hour, 11, CAST(p.check_in AS datetime2(3))), rc.staff_id,
-           DATEADD(hour, 11, CAST(p.check_in AS datetime2(3)))
+    SELECT p.res_id, x.check_in_at, rc.staff_id, x.check_in_at
     FROM #plan AS p JOIN #reception AS rc ON rc.hotel_id = p.hotel_id
+    CROSS APPLY (SELECT IIF(DATEADD(hour, 11, CAST(p.check_in AS datetime2(3))) > DATEADD(minute, -30, @nowUtc),
+                            DATEADD(minute, -30, @nowUtc),
+                            DATEADD(hour, 11, CAST(p.check_in AS datetime2(3)))) AS check_in_at) AS x
     WHERE p.k = @k AND p.target IN ('CHECKED_IN', 'COMPLETED');
 
     -- 7b) Ön ödeme check-in'de konaklamaya bağlanır (usp_check_in ile aynı adım;
@@ -295,14 +303,14 @@ BEGIN
     --     Birim fiyat o anki katalog fiyatından kopyalanır (usp_add_stay_service ile aynı kural).
     INSERT INTO dbo.stay_services (stay_id, extra_service_id, quantity, unit_price, served_at, added_by_staff_id)
     SELECT s.id, es.id, p.party * DATEDIFF(day, p.check_in, p.check_out), es.unit_price,
-           DATEADD(hour, 6, s.actual_check_in_at), rc.staff_id
+           IIF(DATEADD(hour, 6, s.actual_check_in_at) > @nowUtc, @nowUtc, DATEADD(hour, 6, s.actual_check_in_at)), rc.staff_id
     FROM dbo.stays AS s
     JOIN #plan AS p ON p.res_id = s.reservation_id AND p.k = @k
     JOIN #reception AS rc ON rc.hotel_id = p.hotel_id
     JOIN dbo.extra_services AS es ON es.hotel_id = p.hotel_id AND es.code = 'BREAKFAST'
     WHERE p.res_id % 2 = 0
     UNION ALL
-    SELECT s.id, es.id, 1, es.unit_price, DATEADD(hour, 8, s.actual_check_in_at), rc.staff_id
+    SELECT s.id, es.id, 1, es.unit_price, IIF(DATEADD(hour, 8, s.actual_check_in_at) > @nowUtc, @nowUtc, DATEADD(hour, 8, s.actual_check_in_at)), rc.staff_id
     FROM dbo.stays AS s
     JOIN #plan AS p ON p.res_id = s.reservation_id AND p.k = @k
     JOIN #reception AS rc ON rc.hotel_id = p.hotel_id
@@ -311,7 +319,11 @@ BEGIN
 
     -- 7d) Check-out (yalnızca COMPLETED): çıkış günü 12.00 İstanbul (= 09.00 UTC).
     --     Trigger odayı CLEANING yapar ve created_at = çıkış zamanı olan PENDING temizlik işi açar.
-    UPDATE s SET actual_check_out_at = DATEADD(hour, 9, CAST(p.check_out AS datetime2(3))),
+    --     Çıkış bugünse ve saat 12.00'yi geçmediyse çıkış "40 dk önce" sayılır (gelecek zamanlı kayıt olmasın).
+    --     Sıra korunur: çıkış (-40) < temizlik başlar (-36) < biter (-35) < aynı odaya bugünkü giriş (-30).
+    UPDATE s SET actual_check_out_at = IIF(DATEADD(hour, 9, CAST(p.check_out AS datetime2(3))) > DATEADD(minute, -40, @nowUtc),
+                                           DATEADD(minute, -40, @nowUtc),
+                                           DATEADD(hour, 9, CAST(p.check_out AS datetime2(3)))),
                  check_out_staff_id = rc.staff_id
     FROM dbo.stays AS s
     JOIN #plan AS p ON p.res_id = s.reservation_id AND p.k = @k
@@ -322,7 +334,10 @@ BEGIN
     --     DONE geçişi tr_cleaning_tasks_room_status ile odayı AVAILABLE yapar; sonraki turda
     --     aynı odaya yeni misafir girebilir. (Açık iş yalnızca bu turun çıkışlarından gelir.)
     UPDATE ct SET status = 'DONE', assigned_staff_id = hk.staff_id,
-                  started_at = DATEADD(hour, 1, ct.created_at), completed_at = DATEADD(hour, 2, ct.created_at)
+                  started_at   = IIF(DATEADD(hour, 1, ct.created_at) > DATEADD(minute, -36, @nowUtc),
+                                     DATEADD(minute, -36, @nowUtc), DATEADD(hour, 1, ct.created_at)),
+                  completed_at = IIF(DATEADD(hour, 2, ct.created_at) > DATEADD(minute, -35, @nowUtc),
+                                     DATEADD(minute, -35, @nowUtc), DATEADD(hour, 2, ct.created_at))
     FROM dbo.cleaning_tasks AS ct
     JOIN dbo.rooms AS rm ON rm.id = ct.room_id
     JOIN dbo.room_types AS rt ON rt.id = rm.room_type_id

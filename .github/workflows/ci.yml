@@ -2,8 +2,8 @@
 # CI (Sürekli Entegrasyon) — GitHub Actions
 # ------------------------------------------------------------------------------
 # NE YAPAR?
-#   main'e her push'ta ve her pull request'te dört iş paralel çalışır (docker işi 6. gün,
-#   frontend işi 13. gün eklendi; ayrıntı aşağıda her işin başında):
+#   main'e her push'ta ve her pull request'te beş iş paralel çalışır (docker işi 6. gün,
+#   frontend işi 13. gün, api işi 16. gün eklendi; ayrıntı aşağıda her işin başında):
 #     1) backend  : Spring Boot projesini derler ve birim testlerini koşar.
 #     2) database : Gerçek bir SQL Server 2022 konteyneri açar; scripts/migrate.py ile
 #                   veritabanını sıfırdan kurar, migration'ları İKİ KEZ çalıştırır
@@ -11,6 +11,8 @@
 #                   örnek veriyi yükler ve database/tests altındaki SQL testlerini koşar.
 #     3) docker   : backend Docker imajını derler, docker-compose.yml'yi doğrular.
 #     4) frontend : React uygulamasını sıkı TypeScript denetimiyle derler (npm run build).
+#     5) api      : Gerçek SQL Server + gerçek backend jar'ı ayağa kalkar, Postman koleksiyonu
+#                   newman ile uçtan uca koşulur (409, ROLLBACK, 401/403, JWT kurcalama).
 #   PR sayfasında yeşil tik görünmesi, kodun derlendiğini ve trigger/prosedür/kısıtların
 #   gerçek veritabanı motorunda doğrulandığını gösterir.
 #
@@ -57,9 +59,12 @@ jobs:
         image: mcr.microsoft.com/mssql/server:2022-latest   # Microsoft'un resmi imajı
         env:
           ACCEPT_EULA: 'Y'                 # lisans sözleşmesini kabul
-          # Yalnızca CI'daki geçici sunucunun şifresi; gerçek bir sisteme ait değil.
-          # İstenirse depo ayarlarında CI_MSSQL_SA_PASSWORD secret'ı ile değiştirilebilir.
-          MSSQL_SA_PASSWORD: ${{ secrets.CI_MSSQL_SA_PASSWORD || 'Ci_Only_Strong!Pass2026' }}
+          # Yalnızca CI'daki geçici sunucunun şifresi; gerçek bir sisteme ait değil ve iş bitince
+          # konteynerle birlikte silinir. Depoya sabit bir parola YAZILMAZ (hocanın uyarısı, issue #23):
+          # CI_MSSQL_SA_PASSWORD secret'ı varsa o, yoksa her çalıştırmaya özel (run_id + deneme no)
+          # üretilen bir değer kullanılır. Büyük/küçük harf, rakam ve sembol içerir; SQL Server'ın
+          # parola karmaşıklığı kuralını karşılar. Aynı ifade aşağıda migrate.py için de tekrarlanır.
+          MSSQL_SA_PASSWORD: ${{ secrets.CI_MSSQL_SA_PASSWORD || format('Ci_{0}_{1}!Aa', github.run_id, github.run_attempt) }}
           MSSQL_COLLATION: Turkish_CI_AS   # sunucu varsayılan karşılaştırma kuralı (bootstrap.sql ile aynı)
         ports:
           - 1433:1433                      # SQL Server'ın standart portu
@@ -74,7 +79,7 @@ jobs:
       # migrate.py bu değişkenlerle bağlanır (bkz. scripts/migrate.py başlığı).
       MSSQL_SERVER: localhost,1433
       MSSQL_USER: sa
-      MSSQL_PASSWORD: ${{ secrets.CI_MSSQL_SA_PASSWORD || 'Ci_Only_Strong!Pass2026' }}
+      MSSQL_PASSWORD: ${{ secrets.CI_MSSQL_SA_PASSWORD || format('Ci_{0}_{1}!Aa', github.run_id, github.run_attempt) }}
       MSSQL_DB: AnadoluHotels
     steps:
       - uses: actions/checkout@v4
@@ -138,3 +143,95 @@ jobs:
         run: npm ci                  # package-lock.json'daki sürümlerin AYNISI; "bende çalışıyordu" sorunu olmaz
       - name: Tip denetimi ve üretim derlemesi
         run: npm run build
+
+  # ---------------------------------------------------------------------------
+  # 5) API: Postman koleksiyonunun gerçek sisteme karşı koşulması (16. gün eklendi)
+  #    NE YAPAR? Kendi SQL Server konteynerini açar, veritabanını kurup demo verisini yükler,
+  #    backend jar'ını "demo" profiliyle başlatır (demo hesapları oluşur) ve
+  #    postman/anadolu-hotels.postman_collection.json'u newman (Postman'ın komut satırı
+  #    çalıştırıcısı) ile koşar. Bir beklenti bile tutmazsa iş kırmızı olur.
+  #    NEDEN? Birim testleri veritabanını taklit eder; burada istek gerçekten
+  #    controller -> servis -> stored procedure -> trigger zincirinden geçer. Hocanın sorduğu
+  #    senaryoların (çakışma 409, check-out ROLLBACK, 401/403, kurcalanmış JWT) her PR'da
+  #    gerçek sistemde çalıştığı böylece kanıtlanır (docs/test-report.md).
+  #    GİZLİ BİLGİ: JWT anahtarı ve demo parolası her çalıştırmada rastgele üretilir,
+  #    ::add-mask:: ile günlükte gizlenir; depoda sabit parola yoktur.
+  #    NOT: CI'da uygulama sa ile bağlanır (geçici konteyner). Canlıda az yetkili otel_app
+  #    kullanılır (docs/deploy.md adım 4).
+  # ---------------------------------------------------------------------------
+  api:
+    name: API uçtan uca (Postman/newman)
+    runs-on: ubuntu-latest
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: 'Y'
+          MSSQL_SA_PASSWORD: ${{ secrets.CI_MSSQL_SA_PASSWORD || format('Ci_{0}_{1}!Aa', github.run_id, github.run_attempt) }}
+          MSSQL_COLLATION: Turkish_CI_AS
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' -b"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+          --health-start-period 20s
+    env:
+      MSSQL_SERVER: localhost,1433
+      MSSQL_USER: sa
+      MSSQL_PASSWORD: ${{ secrets.CI_MSSQL_SA_PASSWORD || format('Ci_{0}_{1}!Aa', github.run_id, github.run_attempt) }}
+      MSSQL_DB: AnadoluHotels
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.nvmrc
+      # Koleksiyon postman/build_collection.py'den üretilir; biri JSON'u elle değiştirip betiği
+      # güncellemeyi unutursa (veya tersi) burada yakalanır.
+      - name: Postman koleksiyonu betikle güncel mi?
+        run: |
+          python3 postman/build_collection.py
+          git diff --exit-code postman/
+      - name: sqlcmd'yi servis konteynerinden kullan
+        run: echo "SQLCMD=docker exec -i -e SQLCMDPASSWORD ${{ job.services.mssql.id }} /opt/mssql-tools18/bin/sqlcmd" >> "$GITHUB_ENV"
+      - name: Veritabanı kurulumu ve demo verisi
+        run: |
+          python3 scripts/migrate.py bootstrap
+          python3 scripts/migrate.py migrate
+          python3 scripts/migrate.py seed
+      - name: Backend jar'ı derle (testler backend işinde koşuyor)
+        working-directory: backend
+        run: ./mvnw -B -q -DskipTests package
+      - name: Rastgele JWT anahtarı ve demo parolası üret
+        run: |
+          jwt="$(openssl rand -base64 32)"
+          demo="Demo-$(openssl rand -hex 12)"
+          echo "::add-mask::$jwt"
+          echo "::add-mask::$demo"
+          echo "JWT_SECRET_BASE64=$jwt" >> "$GITHUB_ENV"
+          echo "DEMO_PASSWORD=$demo" >> "$GITHUB_ENV"
+      - name: Backend'i başlat ve hazır olmasını bekle
+        run: |
+          DB_URL="jdbc:sqlserver://localhost:1433;databaseName=AnadoluHotels;encrypt=true;trustServerCertificate=true" \
+          DB_USER=sa DB_PASSWORD="$MSSQL_PASSWORD" SPRING_PROFILES_ACTIVE=demo \
+            nohup java -jar backend/target/*.jar > backend.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fs http://localhost:8080/api/v1/health > /dev/null; then echo "Backend hazır ($i sn)"; exit 0; fi
+            sleep 2
+          done
+          echo "Backend 2 dakikada açılmadı"; tail -100 backend.log; exit 1
+      - name: Postman koleksiyonu (newman)
+        run: |
+          npx --yes newman@6 run postman/anadolu-hotels.postman_collection.json \
+            -e postman/anadolu-hotels.postman_environment.json \
+            --env-var "demoPassword=$DEMO_PASSWORD" \
+            --reporters cli --color off
+      - name: Hata olursa backend günlüğü
+        if: failure()
+        run: tail -200 backend.log
