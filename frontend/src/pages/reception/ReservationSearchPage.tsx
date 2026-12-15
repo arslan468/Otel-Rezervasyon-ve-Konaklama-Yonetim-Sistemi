@@ -64,7 +64,7 @@ export function ReservationSearchPage() {
     <div className="stack">
       <form className="card" onSubmit={handleSubmit}>
         <div className="form-grid">
-          <FormField label="Rezervasyon kodu" placeholder="ör. AH-2026" value={form.code}
+          <FormField label="Rezervasyon kodu" placeholder="ör. AH261214" value={form.code}
                      onChange={(e) => setForm({ ...form, code: e.target.value })} />
           <FormField label="Durum" render={(id) => (
             <select id={id} className="field__input" value={form.status}

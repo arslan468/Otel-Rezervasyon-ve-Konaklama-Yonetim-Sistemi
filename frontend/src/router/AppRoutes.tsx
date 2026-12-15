@@ -17,7 +17,7 @@
 //                              kapsamını ve alt sekmeleri sağlar; alt rotalar:
 //        (index) bugün · reservations · reservations/:id · rooms · cleaning
 //   /admin/*                 : yönetici paneli (ADMIN; 15. gün). AdminLayout sekmeleri;
-//        (index) raporlar
+//        (index) raporlar · catalog · staff · audit
 // Backend aynı kuralı kendisi de uygular: /api/v1/me/** yalnız GUEST (SecurityConfig).
 // Rota adları İngilizce (kod dili), ekrandaki metinler Türkçe (sözleşme 11.5).
 // =============================================================================
@@ -32,6 +32,9 @@ import { MyReservationsPage } from '../pages/guest/MyReservationsPage'
 import { ReservationDetailPage } from '../pages/guest/ReservationDetailPage'
 import { LoadingState } from '../components/LoadingState'
 import { NotFoundPage } from '../pages/NotFoundPage'
+import { AuditLogPage } from '../pages/admin/AuditLogPage'
+import { CatalogPage } from '../pages/admin/CatalogPage'
+import { StaffPage } from '../pages/admin/StaffPage'
 import { AvailabilityPage } from '../pages/public/AvailabilityPage'
 import { HomePage } from '../pages/public/HomePage'
 import { HotelPage } from '../pages/public/HotelPage'
@@ -74,6 +77,9 @@ export function AppRoutes() {
         {/* Yönetici paneli: yalnız ADMIN. */}
         <Route path="/admin" element={<RequireRole roles={['ADMIN']}><AdminLayout /></RequireRole>}>
           <Route index element={<Suspense fallback={<LoadingState label="Raporlar yükleniyor…" />}><ReportsPage /></Suspense>} />
+          <Route path="catalog" element={<CatalogPage />} />
+          <Route path="staff" element={<StaffPage />} />
+          <Route path="audit" element={<AuditLogPage />} />
         </Route>
         {/* Hiçbir rotaya uymayan adres: 404 sayfası. */}
         <Route path="*" element={<NotFoundPage />} />

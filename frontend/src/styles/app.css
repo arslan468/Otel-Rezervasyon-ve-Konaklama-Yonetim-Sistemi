@@ -90,14 +90,23 @@
 .stat-grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: var(--space-5); }
 .stat-tile { background: var(--color-paper); border: 1px solid var(--color-line); border-radius: var(--radius-md); padding: var(--space-4) var(--space-5); }
 .stat-tile__label { color: var(--color-muted); font-size: 0.9rem; margin: 0; }
-.stat-tile__value { font-size: 1.75rem; font-weight: 700; margin: var(--space-1) 0; font-variant-numeric: tabular-nums; }
+.stat-tile__value { font-size: clamp(1.25rem, 1rem + 0.8vw, 1.6rem); white-space: nowrap; font-weight: 700; margin: var(--space-1) 0; font-variant-numeric: tabular-nums; }
 .stat-tile__detail { color: var(--color-muted); font-size: 0.85rem; margin: 0; }
 
 /* Grafik ve tablo kartları iki sütun; dar ekranda tek sütun. */
-.chart-grid { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+.chart-grid { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); }
 .chart-card { margin: 0; }
 .chart-table { grid-column: 1 / -1; }
 .chart-table summary { cursor: pointer; color: var(--color-copper); font-weight: 600; margin-bottom: var(--space-3); }
 /* Grafik üzerine gelince açılan kutu: metin renkleri sistemin metin tonları (seri rengi değil). */
 .chart-tooltip { display: flex; flex-direction: column; gap: 2px; background: var(--color-paper); border: 1px solid var(--color-line);
   border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); box-shadow: var(--shadow-card); font-size: 0.9rem; color: var(--color-navy); }
+
+/* Yönetim tabloları: satır sonu işlem düğmeleri yan yana; ekle/düzenle formu vurgulu kenar. */
+.actions { white-space: nowrap; }
+.actions .btn { min-height: 36px; padding: 0 var(--space-3); }
+.record-form { border-color: var(--color-copper); }
+/* İşlem geçmişi: önce/sonra JSON'u yan yana, uzun satırlar kaydırılır. */
+.audit-diff { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-top: var(--space-2); }
+.audit-diff pre { margin: var(--space-1) 0 0; max-height: 240px; overflow: auto; background: var(--color-cream);
+  padding: var(--space-2); border-radius: var(--radius-sm); font-size: 0.8rem; white-space: pre-wrap; word-break: break-word; }

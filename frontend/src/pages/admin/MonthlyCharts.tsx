@@ -81,7 +81,7 @@ export function MonthlyCharts({ months }: { months: MonthlyReport[] }) {
             <CartesianGrid stroke={GRID_COLOR} vertical={false} />
             <XAxis dataKey="label" stroke={AXIS_COLOR} tickLine={false} />
             {/* Doluluk her zaman 0–100 arası: eksen sabit, aylar arası karşılaştırma dürüst kalır. */}
-            <YAxis domain={[0, 100]} stroke={AXIS_COLOR} tickLine={false} width={40} unit="%" />
+            <YAxis domain={[0, 100]} stroke={AXIS_COLOR} tickLine={false} width={48} unit="%" />
             <Tooltip content={(p) => <ChartTooltip active={p.active} payload={p.payload} kind="occupancy" />} />
             <Line type="monotone" dataKey="occupancy" stroke={SERIES_COLOR} strokeWidth={2}
                   dot={{ r: 4, strokeWidth: 2, fill: '#fffdf8' }} activeDot={{ r: 6 }} isAnimationActive={false} />
