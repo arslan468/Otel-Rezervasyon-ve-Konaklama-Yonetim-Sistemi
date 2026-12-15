@@ -293,6 +293,11 @@ Her gün iki commit'ten sonra güncellenir. "Nasıl anlatırım" kısmı sunum h
 
 **Kontrol:** `./mvnw verify` 112 test geçti. Koleksiyondaki 38 betik `node --check` ile denetlendi. SQL ve API testleri CI'da.
 
+**Uçtan uca testin yakaladığı iki hata (düzeltildi, `seed/002`):**
+- Turkish_CI_AS'ta `LOWER('IST')` noktasız ı ile "ıst" verir. Demo misafir e-postası "misafirıst1@..." olmuştu, demo misafir hesabı açılamıyordu. Küçültme artık `COLLATE Latin1_General_100_CI_AS` ile.
+- Seed sabah çalışınca bugünkü girişlerin check-in saati (14.00) gelecekte kalıyordu. Check-out anı check-in'den önce düşüp `CK_stays_checkout_after_checkin`'e takılıyordu (500). Gelecek zamanlar artık "şimdi"den biraz öncesine çekiliyor; çıkış < temizlik < aynı odaya giriş sırası korunuyor.
+- Anlatım: birim testleri veritabanını taklit ettiği için bu hataları göremezdi; gerçek SQL Server + gerçek backend üzerinde koşan Postman testi yakaladı.
+
 **Nasıl anlatırım:**
 - E-posta neden ödemeyle aynı anda gönderilmiyor? Outbox deseni: ödeme transaction'ı yalnız kuyruğa yazar. Gmail çökse de onay geri alınmaz. Ödeme geri alınırsa kuyruk satırı da hiç oluşmaz.
 - İki backend aynı e-postayı iki kez gönderebilir mi? Hayır: sahiplenme tek cümle, `READPAST` başka işin kilitlediği satırı atlar.
