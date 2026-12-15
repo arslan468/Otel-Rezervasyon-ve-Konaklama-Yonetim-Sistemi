@@ -989,7 +989,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/reservations/{{reservationId}}/payment",
+              "raw": "{{baseUrl}}/api/v1/reservations/{{reservationId}}/demo-payment",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -998,7 +998,7 @@
                 "v1",
                 "reservations",
                 "{{reservationId}}",
-                "payment"
+                "demo-payment"
               ]
             },
             "description": "Parça toplamı oda bedeline eşit değil -> 400 PAYMENT_AMOUNT_MISMATCH.",
@@ -1100,7 +1100,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/reservations/{{reservationId}}/payment",
+              "raw": "{{baseUrl}}/api/v1/reservations/{{reservationId}}/demo-payment",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1109,7 +1109,7 @@
                 "v1",
                 "reservations",
                 "{{reservationId}}",
-                "payment"
+                "demo-payment"
               ]
             },
             "description": "Tek transaction: ödeme satırı + CONFIRMED + onay e-postası kuyruğa (email_outbox).",
@@ -1157,7 +1157,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/reservations/{{reservationId}}/payment",
+              "raw": "{{baseUrl}}/api/v1/reservations/{{reservationId}}/demo-payment",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1166,7 +1166,7 @@
                 "v1",
                 "reservations",
                 "{{reservationId}}",
-                "payment"
+                "demo-payment"
               ]
             },
             "description": "Ağ koptu, 'Öde'ye iki kez basıldı: aynı anahtar -> ikinci tahsilat yok, aynı işlem döner.",

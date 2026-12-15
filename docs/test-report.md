@@ -12,7 +12,7 @@ kırmızıysa PR birleştirilmez.
 | --- | --- | --- | --- | --- |
 | Veritabanı | Şema, kısıtlar, trigger'lar, stored procedure'ler, view'lar, indeksler, ROLLBACK | Gerçek SQL Server 2022 + `scripts/migrate.py test` | 14 dosya | `database` |
 | İndeks ölçümü | İndeksin okunan sayfa sayısını gerçekten düşürdüğü | `migrate.py benchmark` (60.000 satır) | 1 betik | `database` |
-| Backend birim | Servis kuralları, hata çevirisi, JWT, rol kuralları, işler (job) | JUnit 5, Mockito, `@WebMvcTest` | 112 | `backend` |
+| Backend birim | Servis kuralları, hata çevirisi, JWT, rol kuralları, işler (job) | JUnit 5, Mockito, `@WebMvcTest` | 114 | `backend` |
 | API uçtan uca | Gerçek backend + gerçek veritabanı üzerinde senaryolar | Postman koleksiyonu + newman | 32 istek | `api` |
 | Frontend | Sıkı TypeScript tip denetimi ve derleme | `tsc -b` + Vite | derleme | `frontend` |
 | Paketleme | Docker imajı ve `docker-compose.yml` geçerliliği | Docker | 2 adım | `docker` |

@@ -291,11 +291,12 @@ Her gün iki commit'ten sonra güncellenir. "Nasıl anlatırım" kısmı sunum h
 
 **Efe:** Postman koleksiyonu (`postman/`, 32 istek, 4 klasör): 401/403 ve üç tür JWT kurcalama, 409 çakışma, ödeme ve check-out ROLLBACK kanıtları. Koleksiyon yorumlu `build_collection.py` betiğinden üretilir. CI'a `api` işi eklendi: gerçek SQL Server + gerçek backend jar'ı + newman. `docs/test-report.md` ve hocanın issue #23 sorularına cevaplar: `docs/savunma-notlari.md`.
 
-**Kontrol:** `./mvnw verify` 112 test geçti. Koleksiyondaki 38 betik `node --check` ile denetlendi. SQL ve API testleri CI'da.
+**Kontrol:** `./mvnw verify` 114 test geçti. Koleksiyondaki 38 betik `node --check` ile denetlendi. SQL ve API testleri CI'da.
 
-**Uçtan uca testin yakaladığı iki hata (düzeltildi, `seed/002`):**
+**Uçtan uca testin yakaladığı hatalar (düzeltildi):**
 - Turkish_CI_AS'ta `LOWER('IST')` noktasız ı ile "ıst" verir. Demo misafir e-postası "misafirıst1@..." olmuştu, demo misafir hesabı açılamıyordu. Küçültme artık `COLLATE Latin1_General_100_CI_AS` ile.
 - Seed sabah çalışınca bugünkü girişlerin check-in saati (14.00) gelecekte kalıyordu. Check-out anı check-in'den önce düşüp `CK_stays_checkout_after_checkin`'e takılıyordu (500). Gelecek zamanlar artık "şimdi"den biraz öncesine çekiliyor; çıkış < temizlik < aynı odaya giriş sırası korunuyor.
+- Ayrıca var olmayan bir adrese istek 500 dönüyordu; artık 404 `NOT_FOUND` (yanlış HTTP yöntemi 405). `GlobalExceptionHandler`.
 - Anlatım: birim testleri veritabanını taklit ettiği için bu hataları göremezdi; gerçek SQL Server + gerçek backend üzerinde koşan Postman testi yakaladı.
 
 **Nasıl anlatırım:**

@@ -293,7 +293,7 @@ FOLDER_03 = folder(
                     // Ödemenin idempotency anahtarı: Postman'ın {{$guid}} dinamik değişkeni rastgele UUID üretir.
                     pm.collectionVariables.set("payKey", pm.variables.replaceIn("{{$guid}}"));
                 """),
-        request("Ödeme YANLIŞ tutar -> 400 ve ROLLBACK", "POST", "/api/v1/reservations/{{reservationId}}/payment",
+        request("Ödeme YANLIŞ tutar -> 400 ve ROLLBACK", "POST", "/api/v1/reservations/{{reservationId}}/demo-payment",
                 auth="{{guestToken}}",
                 pre="""
                     // Bilerek 1 TL eksik: usp_pay_reservation 51004 fırlatır, transaction geri alınır.
@@ -311,7 +311,7 @@ FOLDER_03 = folder(
                     pm.test("200", () => pm.response.to.have.status(200));
                     pm.test("Durum değişmedi: PENDING", () => pm.expect(pm.response.json().status).to.eql("PENDING"));
                 """),
-        request("Ödeme doğru tutar -> CONFIRMED", "POST", "/api/v1/reservations/{{reservationId}}/payment",
+        request("Ödeme doğru tutar -> CONFIRMED", "POST", "/api/v1/reservations/{{reservationId}}/demo-payment",
                 auth="{{guestToken}}",
                 body={"idempotencyKey": "{{payKey}}", "parts": [{"methodCode": "CARD", "amount": "{{roomAmount}}"}]},
                 description="Tek transaction: ödeme satırı + CONFIRMED + onay e-postası kuyruğa (email_outbox).",
@@ -320,7 +320,7 @@ FOLDER_03 = folder(
                     pm.test("CONFIRMED", () => pm.expect(pm.response.json().status).to.eql("CONFIRMED"));
                     pm.collectionVariables.set("firstOperationId", pm.response.json().operationId);
                 """),
-        request("Aynı ödeme tekrar (idempotent)", "POST", "/api/v1/reservations/{{reservationId}}/payment",
+        request("Aynı ödeme tekrar (idempotent)", "POST", "/api/v1/reservations/{{reservationId}}/demo-payment",
                 auth="{{guestToken}}",
                 body={"idempotencyKey": "{{payKey}}", "parts": [{"methodCode": "CARD", "amount": "{{roomAmount}}"}]},
                 description="Ağ koptu, 'Öde'ye iki kez basıldı: aynı anahtar -> ikinci tahsilat yok, aynı işlem döner.",
