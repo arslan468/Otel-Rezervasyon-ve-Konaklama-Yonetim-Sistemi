@@ -78,3 +78,8 @@
 | 2026-12-14 | Resepsiyon ekranlarında otel: RECEPTION token'daki otel, ADMIN seçim kutusu (sessionStorage). Alt sayfalara outlet context ile verilir. | Backend `resolveHotel` kuralıyla aynı; her sayfa otel bulmasın. | Frontend |
 | 2026-12-14 | `GET /reception/reservations/{id}/stay` eklendi (check-in yoksa 404). | Hesap ve check-out stayId ister; ekran rezervasyondan gelir. | API |
 | 2026-12-14 | Oda panosu salt okunur; oda durumunu yalnız trigger'lar ve yöneticinin bakım işlemi değiştirir. | Tek sahip kuralı (11 Aralık kararı). | Frontend |
+| 2026-12-15 | Aylık doluluk ve tahsilat iki ayrı tek-serili grafik (çift y-ekseni yok); her grafiğin altında tablo görünümü. | Farklı ölçekler yanıltmasın; erişilebilirlik. | Frontend |
+| 2026-12-15 | Recharts yalnız raporlar sayfasında, `React.lazy` ile ayrı dosyada. | Misafirin indirdiği ana paket ~350 kB'de kalsın. | Frontend |
+| 2026-12-15 | Yönetici formları tek `RecordForm` bileşeni + `useRecordEditor` kancasıyla; PUT'ta okunan `version` gönderilir. | Altı ekranda aynı ekle/düzenle/409 davranışı. | Frontend |
+| 2026-12-15 | Kod alanları (otel, oda tipi, hizmet kodu) düzenlemede kilitli; yalnız yeni kayıtta girilir. | Kod kalıcı tanıtıcı (raporda hizmet kodu, seed eşleşmeleri). | Frontend |
+| 2026-12-15 | ADMIN girişte `/admin`'e gider; resepsiyon ekranlarına menüden otel seçerek girer. | Yöneticinin ana işi raporlar ve tanımlar. | Frontend |

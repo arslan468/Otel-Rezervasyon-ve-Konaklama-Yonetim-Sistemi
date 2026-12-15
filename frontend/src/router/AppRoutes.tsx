@@ -16,19 +16,25 @@
 //   /reception/*             : resepsiyon (RECEPTION, ADMIN; 14. gün). ReceptionLayout otel
 //                              kapsamını ve alt sekmeleri sağlar; alt rotalar:
 //        (index) bugün · reservations · reservations/:id · rooms · cleaning
-// Sonraki günlerde eklenecekler (roadmap-18-gun.md):
-//   Gün 15 : /admin/* (ADMIN)
+//   /admin/*                 : yönetici paneli (ADMIN; 15. gün). AdminLayout sekmeleri;
+//        (index) raporlar · catalog · staff · audit
 // Backend aynı kuralı kendisi de uygular: /api/v1/me/** yalnız GUEST (SecurityConfig).
 // Rota adları İngilizce (kod dili), ekrandaki metinler Türkçe (sözleşme 11.5).
 // =============================================================================
+import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router'
 import { RequireRole } from '../auth/RequireRole'
+import { AdminLayout } from '../layouts/AdminLayout'
 import { PublicLayout } from '../layouts/PublicLayout'
 import { ReceptionLayout } from '../layouts/ReceptionLayout'
 import { AccountPage } from '../pages/AccountPage'
 import { MyReservationsPage } from '../pages/guest/MyReservationsPage'
 import { ReservationDetailPage } from '../pages/guest/ReservationDetailPage'
+import { LoadingState } from '../components/LoadingState'
 import { NotFoundPage } from '../pages/NotFoundPage'
+import { AuditLogPage } from '../pages/admin/AuditLogPage'
+import { CatalogPage } from '../pages/admin/CatalogPage'
+import { StaffPage } from '../pages/admin/StaffPage'
 import { AvailabilityPage } from '../pages/public/AvailabilityPage'
 import { HomePage } from '../pages/public/HomePage'
 import { HotelPage } from '../pages/public/HotelPage'
@@ -39,6 +45,11 @@ import { ReceptionReservationPage } from '../pages/reception/ReceptionReservatio
 import { ReservationSearchPage } from '../pages/reception/ReservationSearchPage'
 import { RoomsPage } from '../pages/reception/RoomsPage'
 import { TodayPage } from '../pages/reception/TodayPage'
+
+// Raporlar sayfası "tembel" (lazy) yüklenir: grafik kütüphanesi Recharts büyük (~450 kB) ve
+// yalnız yönetici kullanır. Vite bu import'u ayrı bir JS dosyasına böler; misafirin indirdiği
+// ana paket küçük kalır, dosya yalnız /admin açılınca indirilir.
+const ReportsPage = lazy(() => import('../pages/admin/ReportsPage').then((m) => ({ default: m.ReportsPage })))
 
 export function AppRoutes() {
   return (
@@ -62,6 +73,13 @@ export function AppRoutes() {
           <Route path="reservations/:id" element={<ReceptionReservationPage />} />
           <Route path="rooms" element={<RoomsPage />} />
           <Route path="cleaning" element={<CleaningPage />} />
+        </Route>
+        {/* Yönetici paneli: yalnız ADMIN. */}
+        <Route path="/admin" element={<RequireRole roles={['ADMIN']}><AdminLayout /></RequireRole>}>
+          <Route index element={<Suspense fallback={<LoadingState label="Raporlar yükleniyor…" />}><ReportsPage /></Suspense>} />
+          <Route path="catalog" element={<CatalogPage />} />
+          <Route path="staff" element={<StaffPage />} />
+          <Route path="audit" element={<AuditLogPage />} />
         </Route>
         {/* Hiçbir rotaya uymayan adres: 404 sayfası. */}
         <Route path="*" element={<NotFoundPage />} />

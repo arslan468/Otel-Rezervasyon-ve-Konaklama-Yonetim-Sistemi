@@ -31,6 +31,7 @@ JSON biçimi yorum satırını desteklemez; bu yüzden açıklaması burada:
 | `scripts.preview` | `dist/` çıktısını yerelde canlıdaki gibi sunar. |
 | `react`, `react-dom` | Arayüz kütüphanesi ve tarayıcıya çizen kısmı. |
 | `react-router` | Adres → sayfa eşlemesi, korumalı rotalar (`src/router/AppRoutes.tsx`). |
+| `recharts`, `react-is` | Yönetici raporlarındaki aylık grafikler (`src/pages/admin/MonthlyCharts.tsx`); `react-is` Recharts'ın React 19 ile çalışması için istediği yardımcı paket. Raporlar sayfası ayrı dosyaya bölünür (lazy), misafir bu kodu indirmez. |
 | `typescript` | `~7.0.2`: yalnız yama sürümleri otomatik güncellenir; tip kuralları sürüm arasında değişebildiği için. |
 | `vite`, `@vitejs/plugin-react` | Derleyici/paketleyici ve React (JSX, Fast Refresh) eklentisi. |
 | `@types/*` | React ve Node için TypeScript tip tanımları (yalnız geliştirmede). |

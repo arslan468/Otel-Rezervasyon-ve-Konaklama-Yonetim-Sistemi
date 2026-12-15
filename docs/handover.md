@@ -265,3 +265,22 @@ Her gün iki commit'ten sonra güncellenir. "Nasıl anlatırım" kısmı sunum h
 - Resepsiyonist başka otelin ekranını açabilir mi? Hayır. Otel token'dan gelir; başka otel istenirse 403, başka otelin rezervasyonu 404.
 
 **Sıradaki ilk komut (Gün 15):** `cd frontend && npm ci && npm run build`, ardından yönetici paneli (katalog, personel, raporlar + grafikler, işlem geçmişi).
+
+## Gün 15 — 15 Aralık 2026 (takvim 5 gün önde; ekranlar tamamlandı)
+
+**Alp:** Yönetici paneli (`/admin`, yalnız ADMIN; yönetici girişte buraya gelir). Raporlar: otel / dönem / yıl filtreleri (adres çubuğunda), dönem özeti kartları (doluluk, net tahsilat, konaklama geliri, rezervasyon-iptal-gelmedi), oda tipine göre tahsilat ve en çok satan hizmetler tabloları, Recharts ile aylık doluluk (çizgi) ve net tahsilat (çubuk) grafikleri + tablo görünümü. Raporlar sayfası ayrı JS dosyasına bölündü (lazy).
+
+**Efe:** Katalog yönetimi (`/admin/catalog`: otel bilgisi, oda tipleri + sezon fiyatları, odalar + bakım aç/kapa, ek hizmetler; ekle/düzenle, pasifleştirme, 409 uyarısı), personel yönetimi ve giriş hesabı açma (`/admin/staff`), işlem geçmişi (`/admin/audit`, önce/sonra JSON). Ortak `RecordForm` bileşeni ve `useRecordEditor` kancası.
+
+**Kontrol:** `npm run build` temiz. Raporlar, katalogda 409 çakışma mesajı, personel listesi ve işlem geçmişi tarayıcıda sahte API yanıtlarıyla denendi.
+
+**Nasıl anlatırım:**
+- Grafikler neden iki ayrı grafik, tek grafikte iki eksen değil? Yüzde (0–100) ve TL (yüz binler) farklı ölçek; çift eksenli grafik iki çizginin kesişmesini anlamlıymış gibi gösterip yanıltır.
+- Net tahsilat ile konaklama geliri neden farklı? Biri paranın kasaya girdiği gün (ön ödeme, iade), diğeri check-out olduğu döneme yazılır (V009 açıklaması).
+- Grafikte para neden number'a çevriliyor, bu "para string" kuralını bozmuyor mu? Yalnız çizim (piksel yüksekliği) için. Tooltip ve tablo backend'in orijinal metnini gösterir; ekranda hiçbir tutar hesaplanmaz.
+- İki yönetici aynı oda tipini aynı anda düzenlerse? İkincisi 409 VERSION_CONFLICT alır; form "başkası değiştirdi, yenileyin" der (row_version ile iyimser kilit).
+- Odayı neden her durumda bakıma alamıyorum? Dolu veya temizlikteki odanın durumu trigger'ların; yönetici yalnız boş ↔ bakım geçişini yapar.
+- Personele rol neden seçilmiyor? Rol görevden türetilir (resepsiyon → RECEPTION, müdür → ADMIN); kat görevlisine hesap açılmaz. Formdan yetki yükseltilemez.
+- İşlem geçmişini kim yazıyor, silinebilir mi? Yalnız `tr_reservations_audit` ve `tr_payments_audit` trigger'ları yazar; uygulamada yazma/silme yolu yok.
+
+**Sıradaki ilk komut (Gün 16):** `cd backend && ./mvnw -B verify` ve `cd frontend && npm run build`; ardından uçtan uca test senaryoları ve rapor hazırlığı (roadmap Gün 16–18).
