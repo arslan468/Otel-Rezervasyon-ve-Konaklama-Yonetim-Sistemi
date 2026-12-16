@@ -17,8 +17,15 @@
 %%   extra_services (EkHizmet), stay_services (KonaklamaHizmeti), payments (Odeme),
 %%   cleaning_tasks (TemizlikKaydi), audit_logs (IslemLog)
 %%
-%% GÖRÜNTÜLEME: GitHub bu dosyayı doğrudan çizer; ayrıca https://mermaid.live adresine
-%%   yapıştırılarak PNG/SVG alınabilir (final rapordaki ER görseli buradan üretilir).
+%% GÖRÜNTÜLEME: Hazır görseller docs/images/er-diagram.png ve .svg (README ve final rapor
+%%   bunları gösterir). Diyagram değişirse görseli yeniden üretmek için (Mermaid CLI):
+%%     sed -n '/^erDiagram/,$p' docs/er-diagram.mmd > /tmp/er.mmd
+%%     npx -p @mermaid-js/mermaid-cli mmdc -i /tmp/er.mmd -o docs/images/er-diagram.png -b white -s 3
+%%   (sed ile baştaki %% yorumları atılır; Mermaid CLI dosyanın "erDiagram" ile başlamasını ister.)
+%%   Alternatif: "erDiagram" satırından itibaren https://mermaid.live adresine yapıştırmak.
+%% FİNAL DURUM (17. gün): 24 tablonun hepsi burada; V003–V010 yeni tablo eklemedi (trigger,
+%%   procedure, view, fonksiyon ve indeks ekledi). Bu yüzden diyagram V002 sonrasıyla aynıdır.
+%%   Hangi trigger/procedure hangi tabloya yazar: docs/final-rapor.md bölüm 3.
 %% Yardımcı tablolar: calendar_dates (gece takvimi), schema_migrations (kurulum geçmişi; ilişkisi yok).
 %% =============================================================================
 erDiagram

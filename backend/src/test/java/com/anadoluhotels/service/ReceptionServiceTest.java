@@ -104,7 +104,7 @@ class ReceptionServiceTest {
     void checkOutSendsBalancePaymentAndReturnsCompleted() {
         when(repo.stay(51)).thenReturn(Optional.of(new StayResponse(51, 100, 1, "101", in, null)),
                 Optional.of(new StayResponse(51, 100, 1, "101", in, out)));   // ikinci okuma: çıkış yapılmış
-        when(repo.bill(51)).thenReturn(Optional.of(bill("0.00")));
+        when(repo.bill(7, 51)).thenReturn(Optional.of(bill("0.00")));
 
         CheckoutResult r = service.checkOut(reception, 51,
                 new CheckoutRequest(false, key, List.of(new PaymentPart("CARD", new BigDecimal("600.00")))));
@@ -120,7 +120,7 @@ class ReceptionServiceTest {
     @Test
     void zeroBalanceCheckOutSendsEmptyArray() {
         when(repo.stay(51)).thenReturn(Optional.of(new StayResponse(51, 100, 1, "101", in, out)));
-        when(repo.bill(51)).thenReturn(Optional.of(bill("0.00")));
+        when(repo.bill(9, 51)).thenReturn(Optional.of(bill("0.00")));
         service.checkOut(admin, 51, new CheckoutRequest(true, key, List.of()));
         verify(repo).checkOut(9, 51, true, "[]");
     }

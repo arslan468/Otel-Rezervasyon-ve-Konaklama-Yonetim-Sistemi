@@ -35,7 +35,8 @@ import static com.anadoluhotels.repository.ReservationQueryRepository.utc;
  *   - noShow       : V006 usp_mark_no_show   -> CONFIRMED -> NO_SHOW, gece kilitleri V003 ile boşalır.
  * OKUMALAR (düz SELECT):
  *   - events / rooms  : V009 view'ları, otel filtresiyle.
- *   - stay / bill     : V008 fn_stay_bill toplamları + satır detayları.
+ *   - bill            : V008 usp_calculate_stay_total (toplamlar) + satır detayları.
+ *   - stay            : stays satırı.
  *   - extraServices   : hizmet ekleme formu.
  *   - stayServiceHotel: hizmet iptalinde yetki kontrolü için satırın oteli.
  *
@@ -172,12 +173,21 @@ public class ReceptionRepository {
     }
 
     /**
-     * Hesap: toplamlar fn_stay_bill'den, satırlar ilgili tablolardan. Toplamları Java'da satırlardan
-     * yeniden hesaplamıyoruz: check-out procedure'ü fn_stay_bill'e göre karar verdiği için ekranda
-     * görünen bakiye ile procedure'ün beklediği bakiye her zaman aynı olsun.
+     * Hesap: toplamlar V008 dbo.usp_calculate_stay_total procedure'ünden, satırlar ilgili tablolardan.
+     *
+     * NEDEN procedure? Ödevin zorunlu 2. procedure'ü "bir konaklamanın toplam tutarını (sezon fiyatları
+     * + ek hizmetler) hesaplayan prosedür"dür ve procedure'lerin API'den çağrılması istenir. Procedure
+     * yetkiyi de kendisi denetler (fn_actor_can_act; 51007) ve içeride fn_stay_bill'i döndürür.
+     * (17. güne kadar burada fn_stay_bill doğrudan SELECT ediliyordu; sonuç aynı, yol procedure oldu.)
+     * Toplamları Java'da satırlardan yeniden hesaplamıyoruz: check-out procedure'ü de fn_stay_bill'e
+     * göre karar verdiği için ekranda görünen bakiye ile procedure'ün beklediği bakiye hep aynıdır.
+     * Konaklama yoksa procedure 51010 atar; servis bu metodu çağırmadan önce requireStay ile 404 verir.
      */
-    public Optional<BillResponse> bill(int stayId) {
-        List<BillResponse> rows = jdbc.query("SELECT * FROM dbo.fn_stay_bill(?)", (rs, i) -> {
+    public Optional<BillResponse> bill(int actorUserId, int stayId) {
+        LinkedHashMap<String, Object> p = new LinkedHashMap<>();
+        p.put("ActorUserId", actorUserId);
+        p.put("StayId", stayId);
+        List<BillResponse> rows = procedures.queryProcedure(actorUserId, "dbo.usp_calculate_stay_total", p, (rs, i) -> {
             int reservationId = rs.getInt("reservation_id");
             return new BillResponse(rs.getInt("stay_id"), reservationId,
                     CatalogDtos.money(rs.getBigDecimal("room_amount")),
@@ -189,7 +199,7 @@ public class ReceptionRepository {
                     CatalogDtos.money(rs.getBigDecimal("net_paid_amount")),
                     CatalogDtos.money(rs.getBigDecimal("balance_amount")),
                     null, null, null, null);   // satırlar aşağıda, ResultSet kapandıktan sonra eklenir
-        }, stayId);
+        });
         if (rows.isEmpty()) {
             return Optional.empty();
         }
