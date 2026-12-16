@@ -18,6 +18,12 @@ KOMUTLAR
   python3 scripts/migrate.py benchmark   # database/benchmark/*.sql: indeks önce/sonra ölçümü (8. gün)
                                          # (ayrı AnadoluHotelsBenchmark veritabanında; "all"a dahil değil,
                                          #  çünkü 60.000 satır üretir ve geliştirme kurulumunda gerekmez)
+  python3 scripts/migrate.py app-user    # az yetkili uygulama kullanıcısı otel_app'i oluşturur/şifresini
+                                         # günceller (DB_PASSWORD ortam değişkeninden; 17. gün)
+  python3 scripts/migrate.py bundle      # tek dosyalık kurulum betiği üretir (veritabanına BAĞLANMAZ):
+                                         # database/anadolu_hotels_tam_kurulum.sql (17. gün; teslim çıktısı)
+  python3 scripts/migrate.py backup      # veritabanının tam yedeğini SQL Server'ın yedek klasörüne alır
+                                         # (AnadoluHotels_YYYYMMDD_HHMMSS.bak, konteynerde /var/opt/mssql/data/; 17. gün)
 
 NEDEN "MIGRATION" YAKLAŞIMI?
   Veritabanı şeması projede adım adım büyüyor (V001 katalog, V002 işlem tabloları,
@@ -180,6 +186,117 @@ def migrate() -> None:
         print(f"uygulandı {path.name}")
 
 
+def app_user() -> None:
+    """
+    Backend'in bağlandığı az yetkili kullanıcıyı (otel_app) kurar. Tekrar çalıştırmak güvenlidir.
+
+    NEDEN? En az yetki ilkesi: backend "sa" ile bağlanırsa bir SQL injection açığı tüm sunucuyu
+    (tablo silme, başka veritabanları) tehlikeye atar. otel_app yalnızca:
+      - db_datareader / db_datawriter : tablolarda SELECT / INSERT / UPDATE / DELETE,
+      - GRANT EXECUTE                 : stored procedure ve fonksiyonları çalıştırma
+    yetkisine sahiptir. Tablo oluşturamaz, şema değiştiremez, başka veritabanını göremez.
+    Trigger'lar ve procedure'ler tabloların sahibi (dbo) adına çalışır ("ownership chaining"),
+    bu yüzden audit_logs gibi tablolara trigger üzerinden yazmak için ek yetki gerekmez.
+
+    Şifre DB_PASSWORD ortam değişkeninden okunur (docker-compose'un backend'e verdiği değerin
+    aynısı). Komut satırına yazılmaz; betik sqlcmd'ye stdin ile gider. Tek tırnak '' ile kaçırılır.
+    Login zaten varsa yalnızca şifresi güncellenir (ALTER LOGIN), yoksa oluşturulur.
+    BAĞLANTI: docs/deploy.md adım 4 (eskiden elle çalıştırılan komutun yerini aldı), CI "api" işi
+    (backend'i bu kullanıcıyla başlatıp Postman senaryolarını koşar; yetkinin yettiğinin kanıtı).
+    """
+    db = env("MSSQL_DB", "AnadoluHotels")
+    password = env("DB_PASSWORD").replace("'", "''")
+    login = "otel_app"
+    script = f"""
+IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'{login}')
+    CREATE LOGIN [{login}] WITH PASSWORD = N'{password}', CHECK_POLICY = ON, DEFAULT_DATABASE = [{db}];
+ELSE
+    ALTER LOGIN [{login}] WITH PASSWORD = N'{password}';
+GO
+USE [{db}];
+IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'{login}')
+    CREATE USER [{login}] FOR LOGIN [{login}];
+ALTER ROLE db_datareader ADD MEMBER [{login}];
+ALTER ROLE db_datawriter ADD MEMBER [{login}];
+GRANT EXECUTE TO [{login}];
+PRINT N'otel_app hazır: okuma, yazma ve procedure çalıştırma yetkisi.';
+GO
+"""
+    print(sqlcmd(script, "master").strip())
+
+
+def backup() -> None:
+    """
+    Veritabanının tam yedeğini alır (BACKUP DATABASE ... WITH COMPRESSION, CHECKSUM).
+
+    Dosya SQL Server'ın kendi diskine, sunucunun varsayılan yedek klasörüne yazılır (Linux
+    konteynerinde /var/opt/mssql/data/). Docker'da bu klasör mssql-data volume'unun içindedir:
+    konteyner silinse de kalır. Mac'e kopyalamak için (dosya adı komutun çıktısında yazar):
+        docker cp otel-sql:/var/opt/mssql/data/<dosya>.bak ~/Desktop/
+    CHECKSUM: yedek yazılırken sayfa bozulması varsa hata verir; bozuk yedekle yanlış güven olmaz.
+    Geri yükleme: RESTORE DATABASE AnadoluHotels FROM DISK = N'...' WITH REPLACE (docs/deploy.md).
+    """
+    db = env("MSSQL_DB", "AnadoluHotels")
+    script = f"""
+-- Sunucunun varsayılan yedek klasörü (Linux konteynerinde /var/opt/mssql/data/); sona / eklenir.
+DECLARE @dir nvarchar(200) = CAST(SERVERPROPERTY('InstanceDefaultBackupPath') AS nvarchar(200));
+IF RIGHT(@dir, 1) NOT IN (N'/', N'\\') SET @dir += N'/';
+DECLARE @file nvarchar(260) = CONCAT(@dir, N'{db}_', FORMAT(SYSDATETIME(), 'yyyyMMdd_HHmmss'), N'.bak');
+BACKUP DATABASE [{db}] TO DISK = @file WITH COMPRESSION, CHECKSUM, INIT, STATS = 25;
+PRINT CONCAT(N'Yedek alındı: ', @file);
+GO
+"""
+    print(sqlcmd(script, "master").strip())
+
+
+BUNDLE_FILE = DB_DIR / "anadolu_hotels_tam_kurulum.sql"
+
+
+def build_bundle() -> str:
+    """
+    bootstrap + bütün migration'lar + örnek veri -> tek SQL metni.
+
+    NEDEN? Ödev "tabloları, tetikleyicileri, prosedürleri, görünümleri ve örnek veriyi içeren SQL
+    betiği" istiyor. Projede bunlar sıralı ayrı dosyalardır (migration yaklaşımı); hoca veya bir
+    değerlendirici Python kurmadan tek dosyayla kurabilsin diye aynı dosyalar aynı sırayla
+    birleştirilir. İçerik migrate komutuyla BİREBİR aynıdır: her migration yine kendi
+    transaction'ına sarılır ve schema_migrations'a yazılır (sonradan migrate.py ile devam edilebilir).
+    Testler (database/tests) dahil değildir; onlar kurulum değil doğrulamadır.
+    CI, depodaki dosyanın bu fonksiyonun çıktısıyla aynı olduğunu denetler ("database" işi).
+    """
+    parts = [
+        "-- =============================================================================\n"
+        "-- Anadolu Hotels: TEK DOSYALIK KURULUM BETİĞİ (SQL Server 2022)\n"
+        "-- Bu dosya scripts/migrate.py bundle ile ÜRETİLİR; elle düzenlemeyin.\n"
+        "-- İçerik: database/bootstrap.sql + database/migrations/V*.sql + database/seed/*.sql\n"
+        "-- Çalıştırma (sqlcmd):  sqlcmd -S localhost -U sa -C -I -f 65001 -i anadolu_hotels_tam_kurulum.sql\n"
+        "-- SSMS'te: Query > SQLCMD Mode açık olmalı (aşağıdaki :setvar satırı için).\n"
+        "-- Boş bir sunucuda çalıştırılmalıdır; migration'lar zaten uygulanmışsa ilk INSERT\n"
+        "-- schema_migrations'ta birincil anahtar hatası verir (bu durumda migrate.py kullanın).\n"
+        "-- =============================================================================\n"
+        ":setvar DbName AnadoluHotels\n"
+        "SET QUOTED_IDENTIFIER ON;\nGO\n",
+        "-- ----- database/bootstrap.sql -----\n" + (DB_DIR / "bootstrap.sql").read_text(encoding="utf-8").rstrip() + "\nGO\n",
+        "USE [$(DbName)];\nGO\n",
+    ]
+    for path in sorted((DB_DIR / "migrations").glob("V*.sql")):
+        match = VERSION_RE.match(path.name)
+        if not match:
+            sys.exit(f"HATA: geçersiz migration adı {path.name}")
+        parts.append(f"-- ----- database/migrations/{path.name} -----\n"
+                     + wrap_in_transaction(path.read_text(encoding="utf-8"), match.group(1), path.name))
+    for path in sorted((DB_DIR / "seed").glob("*.sql")):
+        parts.append(f"-- ----- database/seed/{path.name} -----\n"
+                     + path.read_text(encoding="utf-8").rstrip() + "\nGO\n")
+    return "\n".join(parts)
+
+
+def bundle() -> None:
+    """Tek dosyalık kurulum betiğini yazar (bağlantı gerektirmez)."""
+    BUNDLE_FILE.write_text(build_bundle(), encoding="utf-8")
+    print(f"Yazıldı: {BUNDLE_FILE.relative_to(ROOT)}")
+
+
 def run_dir(sub: str) -> None:
     """
     database/<sub>/ altındaki .sql dosyalarını ad sırasıyla çalıştırır.
@@ -221,6 +338,10 @@ def main() -> None:
         "all": [bootstrap, migrate, lambda: run_dir("seed"), lambda: run_dir("tests")],
         # Benchmark ayrı komut: ölçüm uzun sürer ve kendi veritabanını kurar (8. gün, Efe).
         "benchmark": [lambda: run_dir("benchmark")],
+        # 17. gün: canlı ortam işletimi için (docs/deploy.md).
+        "app-user": [app_user],
+        "backup": [backup],
+        "bundle": [bundle],
     }
     if len(sys.argv) != 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)  # yanlış kullanımda yardım metnini göster

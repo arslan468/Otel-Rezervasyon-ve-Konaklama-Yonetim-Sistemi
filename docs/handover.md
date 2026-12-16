@@ -307,3 +307,18 @@ Her gün iki commit'ten sonra güncellenir. "Nasıl anlatırım" kısmı sunum h
 - JWT kurcalama nasıl gösterilir? `docs/savunma-notlari.md` bölüm 5 (Postman 02 klasörü).
 
 **Sıradaki ilk komut (Gün 17):** README ve kurulum dokümanını güncelle, final ER diyagramı, `docs/` altında final rapor ve video senaryosu (roadmap Gün 17).
+
+## Gün 17 — 16 Aralık 2026 (takvim 6 gün önde; belgeler ve rapor)
+
+**Alp:** README baştan yazıldı (ödev gereksinimi -> karşılığı -> kanıt tablosu). Yeni `docs/setup.md` (sıfırdan geliştirme kurulumu). ER diyagramı görsel olarak `docs/images/er-diagram.png/.svg`. `migrate.py`'ye üç komut: `app-user` (az yetkili `otel_app`, eskiden elle SQL), `backup` (sıkıştırılmış tam yedek), `bundle` (tek dosyalık teslim betiği `database/anadolu_hotels_tam_kurulum.sql`). `docs/deploy.md`'ye "Canlıda uçtan uca kontrol" ve yedekten dönüş. Hesap ekranı artık `usp_calculate_stay_total` procedure'ünü çağırıyor (ödevin zorunlu 2. procedure'ü API'den kullanılmıyordu). Kök `.env.example`'daki yanlış `VITE_API_BASE_URL` kaldırıldı.
+
+**CI:** `database` işi tek dosyalık betiği boş bir veritabanına kurup yedek komutunu da deniyor. `api` işi backend'i artık `sa` değil `otel_app` ile başlatıyor; Postman senaryolarının geçmesi en az yetkinin yettiğini kanıtlıyor.
+
+**Efe:** `docs/final-rapor.md` ve `docs/video-senaryosu.md`.
+
+**Nasıl anlatırım:**
+- Neden migration dosyaları ve bir de tek dosya? Geliştirmede sıralı ve tekrar çalıştırılabilir migration'lar; teslimde değerlendirici Python kurmadan tek dosyayla kurabilsin. İkisi aynı içerik; CI farklılaşırsa kırmızı olur.
+- Backend neden `sa` ile bağlanmıyor? En az yetki: SQL injection olsa bile tablo silemez, şema değiştiremez. Trigger ve procedure'ler dbo sahipliğinde çalıştığı için ek yetki gerekmez (ownership chaining).
+- Konaklama toplamı nerede hesaplanıyor? `fn_stay_bill` (oda geceleri + aktif hizmetler + ek ücretler - ödenen). `usp_calculate_stay_total` yetkiyi kontrol edip bunu döndürür, check-out da aynı fonksiyonla karar verir.
+
+**Sıradaki ilk komut (Gün 18):** son düzeltmeler, teslim kontrol listesi, video ve canlı site linki README'ye, `v1.0` etiketi.

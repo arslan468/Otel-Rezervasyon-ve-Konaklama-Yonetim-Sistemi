@@ -102,6 +102,21 @@ jobs:
       # sayısını azaltmazsa betik THROW eder ve iş kırmızı olur.
       - name: İndeks karşılaştırması (benchmark)
         run: python3 scripts/migrate.py benchmark
+      # 17. gün: teslim edilen tek dosyalık kurulum betiği (database/anadolu_hotels_tam_kurulum.sql)
+      # (1) migration/seed dosyalarıyla güncel mi, (2) BOŞ bir veritabanına baştan sona hatasız
+      # kuruluyor mu? Ayrı AnadoluHotelsBundle veritabanına kurulur; tablo ve rezervasyon sayısı yazdırılır.
+      - name: Tek dosyalık kurulum betiği (bundle)
+        run: |
+          python3 scripts/migrate.py bundle
+          git diff --exit-code database/anadolu_hotels_tam_kurulum.sql
+          export SQLCMDPASSWORD="$MSSQL_PASSWORD"
+          sed 's/^:setvar DbName AnadoluHotels$/:setvar DbName AnadoluHotelsBundle/' database/anadolu_hotels_tam_kurulum.sql \
+            | $SQLCMD -S localhost -U sa -C -I -b -f 65001 -d master > bundle.log 2>&1 || { tail -60 bundle.log; exit 1; }
+          echo "SET NOCOUNT ON; SELECT CONCAT(N'tablo=', (SELECT COUNT(*) FROM AnadoluHotelsBundle.sys.tables), N' rezervasyon=', (SELECT COUNT(*) FROM AnadoluHotelsBundle.dbo.reservations));" \
+            | $SQLCMD -S localhost -U sa -C -h -1 -W -d master
+      # 17. gün: yedek komutu gerçekten çalışıyor mu? (canlıda sunum öncesi yedek bununla alınır)
+      - name: Yedek alma (backup)
+        run: python3 scripts/migrate.py backup
 
   # ---------------------------------------------------------------------------
   # 3) Docker: canlı ortamda kullanılacak backend imajı derlenebiliyor mu ve
@@ -156,8 +171,9 @@ jobs:
   #    gerçek sistemde çalıştığı böylece kanıtlanır (docs/test-report.md).
   #    GİZLİ BİLGİ: JWT anahtarı ve demo parolası her çalıştırmada rastgele üretilir,
   #    ::add-mask:: ile günlükte gizlenir; depoda sabit parola yoktur.
-  #    NOT: CI'da uygulama sa ile bağlanır (geçici konteyner). Canlıda az yetkili otel_app
-  #    kullanılır (docs/deploy.md adım 4).
+  #    EN AZ YETKİ: Backend, canlıdaki gibi az yetkili otel_app kullanıcısıyla bağlanır
+  #    (migrate.py app-user; yalnız okuma/yazma + procedure çalıştırma). Senaryoların geçmesi,
+  #    bu yetkinin uygulamaya yettiğinin kanıtıdır (17. gün; önceden sa ile bağlanıyordu).
   # ---------------------------------------------------------------------------
   api:
     name: API uçtan uca (Postman/newman)
@@ -208,18 +224,23 @@ jobs:
       - name: Backend jar'ı derle (testler backend işinde koşuyor)
         working-directory: backend
         run: ./mvnw -B -q -DskipTests package
-      - name: Rastgele JWT anahtarı ve demo parolası üret
+      - name: Rastgele JWT anahtarı, demo ve uygulama parolası üret
         run: |
           jwt="$(openssl rand -base64 32)"
           demo="Demo-$(openssl rand -hex 12)"
+          app="App-$(openssl rand -hex 12)-Aa1!"
           echo "::add-mask::$jwt"
           echo "::add-mask::$demo"
+          echo "::add-mask::$app"
           echo "JWT_SECRET_BASE64=$jwt" >> "$GITHUB_ENV"
           echo "DEMO_PASSWORD=$demo" >> "$GITHUB_ENV"
+          echo "DB_PASSWORD=$app" >> "$GITHUB_ENV"
+      - name: Az yetkili uygulama kullanıcısı (otel_app)
+        run: python3 scripts/migrate.py app-user
       - name: Backend'i başlat ve hazır olmasını bekle
         run: |
           DB_URL="jdbc:sqlserver://localhost:1433;databaseName=AnadoluHotels;encrypt=true;trustServerCertificate=true" \
-          DB_USER=sa DB_PASSWORD="$MSSQL_PASSWORD" SPRING_PROFILES_ACTIVE=demo \
+          DB_USER=otel_app SPRING_PROFILES_ACTIVE=demo \
             nohup java -jar backend/target/*.jar > backend.log 2>&1 &
           for i in $(seq 1 60); do
             if curl -fs http://localhost:8080/api/v1/health > /dev/null; then echo "Backend hazır ($i sn)"; exit 0; fi

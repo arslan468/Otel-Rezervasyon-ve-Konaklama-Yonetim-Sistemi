@@ -57,18 +57,14 @@ python3 scripts/migrate.py all     # bootstrap + migration'lar + seed (katalog +
 
 ## 4. Uygulama kullanıcısı (`otel_app`)
 
-Backend `sa` ile değil, sadece veri okuyup yazabilen ve prosedür çalıştırabilen bir kullanıcıyla bağlanır (en az yetki ilkesi). Bir kez çalıştırın (`<DB_PASSWORD>` yerine `.env`'deki değer):
+Backend `sa` ile değil, sadece veri okuyup yazabilen ve prosedür çalıştırabilen bir kullanıcıyla bağlanır (en az yetki ilkesi). 3. adımdaki `export`'lar açıkken bir kez çalıştırın:
 
 ```
-docker exec -it -e SQLCMDPASSWORD="$MSSQL_PASSWORD" otel-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -d AnadoluHotels -Q "
-CREATE LOGIN otel_app WITH PASSWORD = '<DB_PASSWORD>', CHECK_POLICY = ON;
-CREATE USER otel_app FOR LOGIN otel_app;
-ALTER ROLE db_datareader ADD MEMBER otel_app;
-ALTER ROLE db_datawriter ADD MEMBER otel_app;
-GRANT EXECUTE TO otel_app;"
+export DB_PASSWORD="$(grep -E '^DB_PASSWORD=' .env | cut -d= -f2-)"
+python3 scripts/migrate.py app-user
 ```
 
-Bu adım 12. günde betiğe taşınacak.
+Komut `otel_app` login'ini oluşturur (varsa şifresini `.env`'deki değere günceller) ve yalnızca `db_datareader`, `db_datawriter` ve `EXECUTE` yetkisi verir. Tekrar çalıştırmak güvenlidir. CI'daki `api` işi backend'i bu kullanıcıyla başlatıp tüm Postman senaryolarını koşar, yani bu yetkiler uygulamaya yetiyor.
 
 ## 5. Cloudflare Tunnel
 
@@ -116,15 +112,37 @@ Frontend statik dosyadır (`frontend/dist`), Mac'te çalışmaz; Cloudflare Page
 | Yeni kodu yayınla | `git pull && docker compose --profile tunnel up -d --build backend` |
 | Yeni migration | `python3 scripts/migrate.py migrate` (3. adımdaki `export`'larla) |
 | Durdur | `docker compose --profile tunnel down` (veri `mssql-data` volume'unda kalır) |
-| Yedek | `docker exec otel-sql /opt/mssql-tools18/bin/sqlcmd ... -Q "BACKUP DATABASE ..."` (17. gün) |
+| Yedek | `python3 scripts/migrate.py backup` (3. adımdaki `export`'larla). Dosya adı çıktıda yazar; Mac'e almak için `docker cp otel-sql:/var/opt/mssql/data/<dosya>.bak ~/Desktop/` |
+| Yedekten dönüş | `RESTORE DATABASE AnadoluHotels FROM DISK = N'/var/opt/mssql/data/<dosya>.bak' WITH REPLACE` (backend durdurulmuşken) |
 
 `docker compose down -v` volume'ları da siler ve **tüm veriyi yok eder**; kullanmayın.
+
+## Canlıda uçtan uca kontrol
+
+Canlı ortam ilk kez açıldığında ve her sunumdan önce aynı sırayla yapılır. Hepsi 10 dakika sürer.
+
+1. **Sağlık:** `https://api.otel.<alan-adı>/api/v1/health` -> `{"status":"UP"}`. Cloudflare panelinde tunnel "Healthy".
+2. **Yedek:** `python3 scripts/migrate.py backup`. Sunumda bir şey bozulursa bu yedeğe dönülür.
+3. **Postman (otomatik):** Ortamın `baseUrl` değerini canlı adrese çevirip koleksiyonu çalıştırın:
+   ```
+   npx newman run postman/anadolu-hotels.postman_collection.json \
+     -e postman/anadolu-hotels.postman_environment.json \
+     --env-var "baseUrl=https://api.otel.<alan-adı>" --env-var "demoPassword=$DEMO_PASSWORD"
+   ```
+   Hepsi yeşil olmalı. Not: son istek demo verisindeki bir konaklamayı kapatır, 03 klasörü de birkaç blokaj bırakır (30 dk sonra kendiliğinden düşer).
+4. **Ekranlar (elle):** `https://otel.<alan-adı>` üzerinden:
+   - Misafir: arama -> rezervasyon -> sayaç -> bölünmüş ödeme -> "Rezervasyonlarım"da CONFIRMED.
+   - Resepsiyon (İstanbul): "Bugün" listesi -> check-in -> ek hizmet -> check-out -> oda panosunda CLEANING -> temizlik işini bitir -> AVAILABLE.
+   - Yönetici: raporlar ve grafikler, katalogda bir fiyat değişikliği, işlem geçmişinde az önceki ödemenin kaydı.
+5. **E-posta (açıksa):** Misafirin ödemesinden en geç 1–2 dakika sonra onay e-postası gelmeli. Gelmezse `docker compose logs backend | grep -i e-posta`.
+6. **Tarayıcı konsolu:** F12 > Console'da kırmızı hata olmamalı (özellikle CORS: `FRONTEND_ORIGIN` canlı adres olmalı).
 
 ## Sunum günü kontrol listesi
 
 - Mac uyku modunda olmamalı (Ayarlar > Pil > "Ekran kapalıyken otomatik uykuyu engelle") ve şarja takılı olmalı.
-- `https://api.otel.<alan-adı>/api/v1/health` yanıt veriyor mu?
+- Yukarıdaki "Canlıda uçtan uca kontrol" sunumdan en az bir saat önce yapılmış olmalı.
 - Cloudflare panelinde tunnel "Healthy" mi?
+- Yedek planı: canlı erişim koparsa aynı Mac'te `http://localhost:5173` (frontend `npm run dev`) ve `http://localhost:8080` ile gösterilir.
 
 ## Otomatik deploy (self-hosted runner)
 

@@ -140,7 +140,7 @@ public class ReceptionService {
 
     public BillResponse bill(UserAccount actor, int stayId) {
         requireStay(actor, stayId);
-        return reception.bill(stayId).orElseThrow(() -> DomainException.notFound("Konaklama bulunamadı."));
+        return reception.bill(actor.id(), stayId).orElseThrow(() -> DomainException.notFound("Konaklama bulunamadı."));
     }
 
     /**
@@ -155,7 +155,7 @@ public class ReceptionService {
         log.info("Check-out isteği konaklama={} kullanıcı={} anahtar={}", stayId, actor.id(), req.idempotencyKey());
         reception.checkOut(actor.id(), stayId, req.lateCheckout(), partsJson.toJson(req.parts()));
         StayResponse stay = reception.stay(stayId).orElseThrow(() -> DomainException.notFound("Konaklama bulunamadı."));
-        BillResponse bill = reception.bill(stayId).orElseThrow(() -> DomainException.notFound("Konaklama bulunamadı."));
+        BillResponse bill = reception.bill(actor.id(), stayId).orElseThrow(() -> DomainException.notFound("Konaklama bulunamadı."));
         return new CheckoutResult(stayId, stay.reservationId(), ReservationStatus.COMPLETED, RoomStatus.CLEANING,
                 stay.actualCheckOutAt(), bill, true);
     }

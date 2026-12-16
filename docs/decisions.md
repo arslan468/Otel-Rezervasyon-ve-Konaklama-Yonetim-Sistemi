@@ -88,3 +88,7 @@
 | 2026-12-15 | Postman koleksiyonu elle değil `postman/build_collection.py` ile üretilir; CI üretilen JSON'un depodakiyle aynı olduğunu denetler. | JSON'a yorum yazılamaz; senaryolar yorumlu ve gözden geçirilebilir kalsın. | Test |
 | 2026-12-15 | CI'da `api` işi: gerçek SQL Server + backend jar'ı (demo profili) + newman. JWT anahtarı ve demo parolası her çalıştırmada rastgele. CI'da uygulama `sa` ile bağlanır. | Hocanın senaryoları her PR'da gerçek sistemde kanıtlansın; depoda sabit sır olmasın. | Test, CI |
 | 2026-12-15 | Depoda sabit SA parolası kalmadı: arşiv compose `:?` biçimine çevrildi, CI parolası secret ya da çalıştırmaya özel değer. | Hocanın issue #23 uyarısı. | Güvenlik |
+| 2026-12-16 | Konaklama hesabı API'de `usp_calculate_stay_total` ile okunur (önceden `fn_stay_bill` doğrudan SELECT). | Ödevin zorunlu 2. procedure'ü API üzerinden çağrılsın; yetki kontrolü procedure'de de olsun. | API, DB |
+| 2026-12-16 | Teslim için tek dosyalık SQL betiği `migrate.py bundle` ile üretilir, depoda tutulur; CI güncelliğini ve boş veritabanına kurulduğunu denetler. | Ödev "örnek veri içeren SQL betiği" istiyor; migration'lardan sapmasın. | DB, teslim |
+| 2026-12-16 | `otel_app` kullanıcısı `migrate.py app-user` ile kurulur; CI'da backend bu kullanıcıyla koşar. | Elle SQL adımı kalmasın; en az yetkinin yettiği her PR'da kanıtlansın. | DB, güvenlik |
+| 2026-12-16 | Yedek `migrate.py backup` (COMPRESSION, CHECKSUM), sunucunun varsayılan yedek klasörüne. | Sunum öncesi tek komutla yedek; bozuk yedek fark edilsin. | İşletim |
