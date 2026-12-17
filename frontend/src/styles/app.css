@@ -10,17 +10,31 @@
 .table-wrap { overflow-x: auto; background: var(--color-paper); border: 1px solid var(--color-line); border-radius: var(--radius-md); }
 .data-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
 .data-table th, .data-table td { padding: var(--space-3); text-align: left; border-bottom: 1px solid var(--color-line); vertical-align: top; }
-.data-table th { background: var(--color-cream); font-weight: 600; white-space: nowrap; }
+.data-table th { background: var(--color-cream); font-weight: 600; white-space: nowrap; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-navy-soft); }
+/* Satır üzerine gelince hafif vurgu: uzun listelerde göz satırı takip etsin. */
+.data-table tbody tr { transition: background-color var(--duration-fast); }
+.data-table tbody tr:hover { background: #fbf8f2; }
 .data-table tr:last-child td { border-bottom: 0; }
 .data-table .num { text-align: right; }
 
-/* ---- Sekmeler (MyReservationsPage, resepsiyon menüsü) ---- */
-.tabs { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-4); }
-.tabs__tab, .tabs a {
-  border: 1px solid var(--color-line); background: var(--color-paper); color: var(--color-navy);
-  padding: var(--space-2) var(--space-4); border-radius: 999px; font: inherit; cursor: pointer; text-decoration: none;
+/* ---- Sekmeler (MyReservationsPage, resepsiyon/yönetim menüsü) ----
+   Modern arayüz (17 Ara): beyaz "segment" şeridi; seçili sekme koyu lacivert hap şeklinde,
+   üzerine gelince hafif renk değişimi. Sınıf adları aynı kaldı. */
+.tabs {
+  display: inline-flex; gap: var(--space-1); flex-wrap: wrap; margin: 0 0 var(--space-5);
+  padding: var(--space-1); background: var(--color-paper); border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill); box-shadow: var(--shadow-card);
 }
-.tabs__tab--active, .tabs a[aria-current="page"] { background: var(--color-navy); color: #fff; border-color: var(--color-navy); }
+.tabs__tab, .tabs a {
+  border: 0; background: transparent; color: var(--color-navy-soft);
+  padding: var(--space-2) var(--space-4); border-radius: var(--radius-pill); font: inherit; font-weight: 600; cursor: pointer; text-decoration: none;
+  transition: background-color var(--duration-fast), color var(--duration-fast);
+}
+.tabs__tab:hover, .tabs a:hover { background: var(--color-cream); color: var(--color-navy); }
+.tabs__tab--active, .tabs a[aria-current="page"],
+.tabs__tab--active:hover, .tabs a[aria-current="page"]:hover { background: var(--color-navy); color: #fff; box-shadow: 0 4px 12px rgb(19 33 58 / 25%); }
+/* Panel başlığının hemen altındaki sekmeler başlığa yapışık görünsün. */
+.panel-hero + .tabs { margin-top: calc(var(--space-5) * -1 - 22px); margin-left: var(--space-6); position: relative; }
 
 /* ---- Sayfalama (components/Pagination.tsx) ---- */
 .pagination { display: flex; align-items: center; justify-content: center; gap: var(--space-4); margin-top: var(--space-4); }
@@ -68,7 +82,8 @@
 .room-grid { list-style: none; padding: 0; margin: 0 0 var(--space-4); display: grid; gap: var(--space-3);
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 .room-tile { display: flex; flex-direction: column; gap: 2px; padding: var(--space-3); border-radius: var(--radius-md);
-  border: 1px solid var(--color-line); font-size: 0.9rem; }
+  border: 1px solid var(--color-line); font-size: 0.9rem; transition: transform var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast); }
+.room-tile:hover { transform: translateY(-3px); box-shadow: var(--shadow-card); }
 .room-tile strong { font-size: 1.15rem; }
 .room-tile__meta { font-size: 0.8rem; opacity: 0.85; }
 .room--available { background: var(--color-success-bg); color: var(--color-success); }
@@ -88,7 +103,11 @@
 
 /* Özet kartları (components/StatTile.tsx): dar ekranda alt alta, genişte 4 yan yana. */
 .stat-grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: var(--space-5); }
-.stat-tile { background: var(--color-paper); border: 1px solid var(--color-line); border-radius: var(--radius-md); padding: var(--space-4) var(--space-5); }
+.stat-tile { position: relative; overflow: hidden; background: var(--color-paper); border: 1px solid var(--color-line); border-radius: var(--radius-md); padding: var(--space-4) var(--space-5); box-shadow: var(--shadow-card);
+  transition: transform var(--duration-base) var(--ease-out), box-shadow var(--duration-base) var(--ease-out); }
+/* Özet kartının üstünde ince altın şerit; üzerine gelince kart yükselir. */
+.stat-tile::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: var(--gradient-gold); }
+.stat-tile:hover { transform: translateY(-3px); box-shadow: var(--shadow-lift); }
 .stat-tile__label { color: var(--color-muted); font-size: 0.9rem; margin: 0; }
 .stat-tile__value { font-size: clamp(1.25rem, 1rem + 0.8vw, 1.6rem); white-space: nowrap; font-weight: 700; margin: var(--space-1) 0; font-variant-numeric: tabular-nums; }
 .stat-tile__detail { color: var(--color-muted); font-size: 0.85rem; margin: 0; }

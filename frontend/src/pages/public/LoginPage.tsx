@@ -12,13 +12,14 @@
 // "https://..." reddedilir (açık yönlendirme / open redirect açığı önlenir).
 // BAĞLANTILAR: auth/AuthContext (useAuth, homePathFor), RegisterPage bağlantısı.
 // =============================================================================
-import { useState, type FormEvent } from 'react'
+import { useState, type CSSProperties, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { ApiError } from '../../api/client'
 import { homePathFor, useAuth } from '../../auth/AuthContext'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { FormField } from '../../components/FormField'
+import { LOBBY_IMAGE, photoUrl } from '../../media/images'
 
 // Güvenli dönüş yolu: yalnız site içi mutlak yol kabul edilir.
 export function safeNextPath(next: string | null): string | null {
@@ -57,7 +58,10 @@ export function LoginPage() {
   }
 
   return (
-    <section className="auth-page">
+    // Arka plan: lobi fotoğrafı CSS değişkeni olarak verilir (--auth-bg); styles/pages.css
+    // ".auth-page" fotoğrafı koyu degradeyle kaplar, form kartı üstünde "cam" görünümde durur.
+    // Fotoğraf inmezse yalnız degrade kalır; form her durumda okunur (modern arayüz, 17 Ara).
+    <section className="auth-page full-bleed" style={{ '--auth-bg': `url(${photoUrl(LOBBY_IMAGE, 1600)})` } as CSSProperties}>
       <div className="card auth-card">
         <h1>Giriş yap</h1>
         <p className="muted">Misafir, resepsiyon ve yönetici hesapları aynı formdan giriş yapar; ekranlar role göre açılır.</p>

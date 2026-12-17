@@ -15,7 +15,7 @@
 //   409 (EMAIL_TAKEN / aynı belge) -> form üstünde açıklama kutusu.
 // BAĞLANTILAR: auth/AuthProvider.register, LoginPage (safeNextPath), api/types RegisterRequest.
 // =============================================================================
-import { useState, type FormEvent } from 'react'
+import { useState, type CSSProperties, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { ApiError } from '../../api/client'
 import { todayInIstanbul } from '../../api/format'
@@ -25,6 +25,7 @@ import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { FormField } from '../../components/FormField'
 import { safeNextPath } from './LoginPage'
+import { LOBBY_IMAGE, photoUrl } from '../../media/images'
 
 // Boş form; belge ülkesi en yaygın değer olan TR ile başlar.
 const EMPTY_FORM: RegisterRequest = {
@@ -96,7 +97,10 @@ export function RegisterPage() {
     localErrors[key] ?? (key === 'passwordAgain' ? undefined : error?.fieldMessage(key))
 
   return (
-    <section className="auth-page">
+    // Arka plan: lobi fotoğrafı CSS değişkeni olarak verilir (--auth-bg); styles/pages.css
+    // ".auth-page" fotoğrafı koyu degradeyle kaplar, form kartı üstünde "cam" görünümde durur.
+    // Fotoğraf inmezse yalnız degrade kalır; form her durumda okunur (modern arayüz, 17 Ara).
+    <section className="auth-page full-bleed" style={{ '--auth-bg': `url(${photoUrl(LOBBY_IMAGE, 1600)})` } as CSSProperties}>
       <div className="card auth-card auth-card--wide">
         <h1>Kayıt ol</h1>
         <p className="muted">Kimlik bilgileriniz konaklama kaydı için gereklidir ve yalnızca otel personeli tarafından görülür.</p>

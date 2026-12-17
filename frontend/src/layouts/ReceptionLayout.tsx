@@ -55,7 +55,8 @@ export function ReceptionLayout() {
 
   return (
     <section>
-      <header className="page-header section-header">
+      {/* panel-hero: koyu degrade panel başlığı (modern arayüz, styles/components.css). */}
+      <header className="page-header section-header panel-hero">
         <div>
           <h1>Resepsiyon</h1>
           <p>{hotelName ?? (hotelId ? `Otel #${hotelId}` : 'Otel seçilmedi')}</p>
