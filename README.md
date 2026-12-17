@@ -10,6 +10,18 @@ stored procedure, view, transaction) uygulanır; uygulama kodu bunları yalnızc
 
 ![ER diyagramı](docs/images/er-diagram.png)
 
+## Video ve canlı site
+
+| | Bağlantı | Not |
+| --- | --- | --- |
+| Tanıtım videosu (YouTube) | _eklenecek_ | Senaryo: [docs/video-senaryosu.md](docs/video-senaryosu.md). Çakışan rezervasyon, check-out ROLLBACK ve trigger'lar gösterilir |
+| Canlı site | _eklenecek_ | Kurulum: [docs/deploy.md](docs/deploy.md). Frontend Cloudflare Pages, API Cloudflare Tunnel |
+| Canlı API belgeleri (Swagger) | _eklenecek_ | Canlı API adresi + `/swagger-ui.html` |
+| Sürüm | `v1.0` (teslim sürümü) | Değişiklik özeti: [docs/surum-notlari.md](docs/surum-notlari.md) |
+
+<!-- Linkler gerçek adresler belli olunca buraya yazılır; tahmini veya örnek adres yazılmaz.
+     Demo hesapların parolası README'ye yazılmaz: sunumda/teslim notunda ayrıca verilir. -->
+
 ## Teknolojiler
 
 | Katman | Teknoloji |
@@ -82,6 +94,7 @@ cd frontend && npm ci && npm run dev       # http://localhost:5173
 | --- | --- |
 | [docs/setup.md](docs/setup.md) | Yeni bilgisayarda geliştirme kurulumu |
 | [docs/deploy.md](docs/deploy.md) | Canlı ortam: Mac + Docker + Cloudflare, yedek, canlı kontrol listesi |
+| [docs/surum-notlari.md](docs/surum-notlari.md) | v1.0 sürüm notları: neler var, nasıl kurulur, bilinen sınırlar |
 | [docs/teslim-kontrol-listesi.md](docs/teslim-kontrol-listesi.md) | Ödev PDF'inin her maddesi: nerede, nasıl kanıtlandı |
 | [docs/final-rapor.md](docs/final-rapor.md) | Proje raporu |
 | [docs/test-report.md](docs/test-report.md) | Test katmanları ve iş kuralı-kanıt matrisi |
