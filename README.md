@@ -53,7 +53,7 @@ stored procedure, view, transaction) uygulanır; uygulama kodu bunları yalnızc
 | Procedure/view'ların API'den çağrılması | 13 procedure'ün hepsi `ProcedureExecutor` ile (biri dakikalık işten), 3 view repository sorgularından | backend testleri, Postman |
 | Misafir, resepsiyon, yönetici ekranları | `frontend/src/pages/{public,guest,reception,admin}`; yönetici ekle/düzenle/sil | |
 | Yönetici silme | `DELETE` oda tipi, oda, sezon, hizmet, personel; kullanılmışsa 409 IN_USE | Postman 05 |
-| Postman/Swagger koleksiyonu | [postman/](postman/) (39 istek) | CI `api` işi |
+| Postman/Swagger koleksiyonu | [postman/](postman/) (41 istek) | CI `api` işi |
 | Rapor, video | [docs/final-rapor.md](docs/final-rapor.md), [docs/video-senaryosu.md](docs/video-senaryosu.md) | |
 | **Ek puan:** e-posta bildirimi | Outbox + `EmailOutboxJob` | `tests/13`, `EmailOutboxJobTest` |
 | **Ek puan:** çoklu otel | 4 otel; resepsiyonist yalnız kendi otelini görür | `fn_actor_can_act` |

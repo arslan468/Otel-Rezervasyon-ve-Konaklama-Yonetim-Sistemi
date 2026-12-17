@@ -106,7 +106,7 @@ açılmaz. Entity'ler `@Immutable`: yazmalar yine kuralları uygulayan procedure
 
 | Madde | Durum | Nerede / kanıt |
 | --- | --- | --- |
-| Postman veya Swagger ile test, koleksiyon teslim | ✅ | `postman/` (5 klasör, 39 istek), Swagger `/swagger-ui.html`; CI `api` işi her PR'da newman ile koşar |
+| Postman veya Swagger ile test, koleksiyon teslim | ✅ | `postman/` (5 klasör, 41 istek), Swagger `/swagger-ui.html`; CI `api` işi her PR'da newman ile koşar |
 | Videoda çakışan rezervasyon denemesi | ✅ hazır | `video-senaryosu.md` sahne 5 ve SQL sorgusu B |
 | Videoda başarısız check-out ROLLBACK | ✅ hazır | `video-senaryosu.md` sahne 8 |
 | Videoda tetikleyicilerin çalışması | ✅ hazır | `video-senaryosu.md` sahneler 6–9 (oda durumu, işlem geçmişi) |

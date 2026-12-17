@@ -24,7 +24,8 @@ KAPSAM (hocanın issue #23 soruları ve docs/test-report.md):
   04 Check-out ROLLBACK     : yanlış tutarla check-out 400; konaklama, rezervasyon ve oda durumu
                               değişmedi (usp_check_out tek transaction); isteğe bağlı doğru check-out
   05 Yönetici silme (DELETE): kullanılmamış deneme sezonu: eski version 409, doğru version 204,
-                              tekrar 404; kullanılan oda tipi 409 IN_USE (FK); resepsiyon 403
+                              tekrar 404; deneme odası ekle (201) ve sil (204); kullanılan oda
+                              tipi 409 IN_USE (FK); resepsiyon 403
 
 GİZLİ BİLGİ: Demo parolası dosyaya YAZILMAZ. Ortam dosyasında "demoPassword" boştur; Postman'da
 "Current value" alanına elle girilir (Current value dışa aktarılmaz, depoya gitmez).
@@ -489,6 +490,26 @@ FOLDER_05 = folder(
                 auth="{{adminToken}}", query=[("version", "{{tempSeasonVersion}}")],
                 description="Kayıt artık yok: 0 satır silindi ve kayıt bulunamadı -> 404.",
                 test=expect_error(404, "NOT_FOUND")),
+        # Oda tablosunda tr_rooms_validate trigger'ı var: yeni oda eklemek, trigger'lı tabloya
+        # INSERT + id döndürme yolunu (OUTPUT ... INTO) gerçek veritabanında dener (Gün 18 düzeltmesi).
+        request("Deneme odası oluştur (201)", "POST", "/api/v1/admin/rooms", auth="{{adminToken}}",
+                pre="""
+                    // Oda numarası tip içinde benzersiz olmalı; her çalıştırmada farklı numara (en çok 10 karakter).
+                    pm.collectionVariables.set("tempRoomNumber", "PM" + Math.floor(Math.random() * 1e6));
+                """,
+                body={"roomTypeId": "{{roomTypeId}}", "roomNumber": "{{tempRoomNumber}}", "floorNumber": 9,
+                      "openedOn": "2031-01-01", "isActive": False},
+                description="Pasif, hiç satılmamış oda. Hemen ardından silinir; demo verisini değiştirmez.",
+                test="""
+                    pm.test("201", () => pm.response.to.have.status(201));
+                    const r = pm.response.json();
+                    pm.collectionVariables.set("tempRoomId", r.id);
+                    pm.collectionVariables.set("tempRoomVersion", r.version);
+                """),
+        request("Kullanılmamış odayı sil -> 204", "DELETE", "/api/v1/admin/rooms/{{tempRoomId}}",
+                auth="{{adminToken}}", query=[("version", "{{tempRoomVersion}}")],
+                description="Rezervasyonu, konaklaması, temizlik işi olmayan oda silinebilir.",
+                test="""pm.test("204 No Content", () => pm.response.to.have.status(204));"""),
         request("Suit oda tipinin version'ı", "GET", "/api/v1/admin/hotels/{{hotelId}}/room-types",
                 auth="{{adminToken}}", description="Yönetici listesi her satırda version taşır.",
                 test="""
@@ -543,7 +564,7 @@ def build():
         "variable": [{"key": k, "value": ""} for k in (
             "guestToken", "receptionToken", "adminToken", "hotelId", "roomTypeId", "reservationId", "roomAmount",
             "payKey", "stayId", "stayReservationId", "balance", "stayOffset", "tempSeasonId", "tempSeasonVersion",
-            "roomTypeVersion")],
+            "roomTypeVersion", "tempRoomNumber", "tempRoomId", "tempRoomVersion")],
         "item": [FOLDER_01, FOLDER_02, FOLDER_03, FOLDER_04, FOLDER_05],
     }
     for f in collection["item"]:

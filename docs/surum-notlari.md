@@ -31,7 +31,7 @@ eşleşir: etiketin gösterdiği commit, değerlendirmeye sunulan kodun tam hâl
 
 ### Test ve otomasyon
 - Her PR'da beş CI işi: backend testleri (119), gerçek SQL Server'da 14 SQL test dosyası ve indeks ölçümü,
-  Docker imajı, frontend derlemesi, gerçek backend'e karşı Postman/newman (39 istek).
+  Docker imajı, frontend derlemesi, gerçek backend'e karşı Postman/newman (41 istek).
 - `main`'e birleşen kod, açıldığında Mac'teki self-hosted runner ile otomatik yayınlanır.
 
 ### Kurulum

@@ -86,6 +86,18 @@
     {
       "key": "roomTypeVersion",
       "value": ""
+    },
+    {
+      "key": "tempRoomNumber",
+      "value": ""
+    },
+    {
+      "key": "tempRoomId",
+      "value": ""
+    },
+    {
+      "key": "tempRoomVersion",
+      "value": ""
     }
   ],
   "item": [
@@ -1992,6 +2004,121 @@
                   "pm.test(\"HTTP 404 döner\", () => pm.response.to.have.status(404));",
                   "pm.test(\"Hata kodu NOT_FOUND\", () => pm.expect(pm.response.json().code).to.eql(\"NOT_FOUND\"));",
                   ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Deneme odası oluştur (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/rooms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "rooms"
+              ]
+            },
+            "description": "Pasif, hiç satılmamış oda. Hemen ardından silinir; demo verisini değiştirmez.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomTypeId\": {{roomTypeId}},\n  \"roomNumber\": \"{{tempRoomNumber}}\",\n  \"floorNumber\": 9,\n  \"openedOn\": \"2031-01-01\",\n  \"isActive\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Oda numarası tip içinde benzersiz olmalı; her çalıştırmada farklı numara (en çok 10 karakter).",
+                  "pm.collectionVariables.set(\"tempRoomNumber\", \"PM\" + Math.floor(Math.random() * 1e6));",
+                  ""
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201\", () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "pm.collectionVariables.set(\"tempRoomId\", r.id);",
+                  "pm.collectionVariables.set(\"tempRoomVersion\", r.version);",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kullanılmamış odayı sil -> 204",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/rooms/{{tempRoomId}}?version={{tempRoomVersion}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "rooms",
+                "{{tempRoomId}}"
+              ],
+              "query": [
+                {
+                  "key": "version",
+                  "value": "{{tempRoomVersion}}"
+                }
+              ]
+            },
+            "description": "Rezervasyonu, konaklaması, temizlik işi olmayan oda silinebilir."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"204 No Content\", () => pm.response.to.have.status(204));"
                 ]
               }
             }

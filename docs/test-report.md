@@ -13,7 +13,7 @@ kırmızıysa PR birleştirilmez.
 | Veritabanı | Şema, kısıtlar, trigger'lar, stored procedure'ler, view'lar, indeksler, ROLLBACK | Gerçek SQL Server 2022 + `scripts/migrate.py test` | 14 dosya | `database` |
 | İndeks ölçümü | İndeksin okunan sayfa sayısını gerçekten düşürdüğü | `migrate.py benchmark` (60.000 satır) | 1 betik | `database` |
 | Backend birim | Servis kuralları, hata çevirisi, JWT, rol kuralları, işler (job) | JUnit 5, Mockito, `@WebMvcTest` | 119 | `backend` |
-| API uçtan uca | Gerçek backend + gerçek veritabanı üzerinde senaryolar | Postman koleksiyonu + newman | 39 istek | `api` |
+| API uçtan uca | Gerçek backend + gerçek veritabanı üzerinde senaryolar | Postman koleksiyonu + newman | 41 istek | `api` |
 | Frontend | Sıkı TypeScript tip denetimi ve derleme | `tsc -b` + Vite | derleme | `frontend` |
 | Paketleme | Docker imajı ve `docker-compose.yml` geçerliliği | Docker | 2 adım | `docker` |
 
@@ -57,8 +57,9 @@ Ayrıntı ve kurulum: `postman/README.md`. Klasörler:
    değişmediği, doğru ödeme, idempotent tekrar, odalar dolana kadar blokaj ve 409, boş oda kalmadığı.
 4. **Check-out ROLLBACK (9 istek):** açık konaklama, hesap, yanlış tutarla check-out 400, dört
    kanıt isteği, isteğe bağlı doğru check-out.
-5. **Yönetici silme (7 istek):** kullanılmamış deneme sezonu açılır; eski version ile silme 409,
-   doğru version ile 204, tekrar silme 404; rezervasyonu olan oda tipini silme 409 IN_USE (FK);
+5. **Yönetici silme (9 istek):** kullanılmamış deneme sezonu açılır; eski version ile silme 409,
+   doğru version ile 204, tekrar silme 404; deneme odası eklenip silinir (201, 204); rezervasyonu
+   olan oda tipini silme 409 IN_USE (FK);
    resepsiyonist aynı ucu dener, 403.
 
 Koleksiyon her çalıştırmada 120–300 gün sonrası arasında rastgele bir gün seçer. Böylece demo

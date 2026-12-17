@@ -29,7 +29,7 @@ import com.anadoluhotels.dto.CatalogDtos;
  * Yönetici katalog tablolarının (otel, oda tipi, oda, sezon fiyatı, ek hizmet) okunması ve yazılması.
  *
  * YAZMA KALIBI (hepsi ProcedureExecutor.run içinde: SESSION_CONTEXT + hata çevirisi):
- *   - INSERT ... OUTPUT INSERTED.id VALUES (...)  -> yeni id tek sorguda döner.
+ *   - INSERT ... OUTPUT INSERTED.id INTO @ids + SELECT -> yeni id tek gidişte döner (bkz. insert()).
  *   - UPDATE ... WHERE id = ? AND row_version = ?  -> iyimser kilitleme; etkilenen satır 0 ise
  *     kayıt ya yok ya da başkası değiştirmiş; servis hangisi olduğunu ayırır (404 / 409).
  * Veritabanının ek kuralları burada tekrar yazılmaz, hataları SqlErrorTranslator çevirir:
@@ -230,10 +230,23 @@ public class AdminCatalogRepository {
 
     // ================================================================= ortak yardımcılar
 
-    /** INSERT ... OUTPUT INSERTED.id: değerler sırayla bağlanır, yeni id döner. */
+    /**
+     * INSERT ... OUTPUT INSERTED.id: değerler sırayla bağlanır, yeni id döner.
+     *
+     * NEDEN "OUTPUT ... INTO @ids"? SQL Server, tablosunda etkin trigger olan bir INSERT'te
+     * INTO'suz OUTPUT'a izin vermez (hata 334). rooms (tr_rooms_validate) ve season_prices
+     * (tr_season_prices_validate) tablolarında trigger var; önceki hâliyle yeni oda ve yeni sezon
+     * fiyatı eklemek 500 veriyordu (Gün 18'de Postman 05 yakaladı). Çözüm: id'yi önce bir tablo
+     * değişkenine yaz, sonra oradan SELECT et. SET NOCOUNT ON, INSERT'in "1 satır etkilendi"
+     * sayısını gizler; böylece executeQuery doğrudan son SELECT'in sonucunu okur.
+     * Tüm katalog tabloları için aynı kalıp kullanılır; ileride bir tabloya trigger eklenirse bozulmaz.
+     */
     private int insert(int actor, String sql, Object... values) {
+        String batch = "SET NOCOUNT ON; DECLARE @ids TABLE (id int); "
+                + sql.replace("OUTPUT INSERTED.id", "OUTPUT INSERTED.id INTO @ids")
+                + "; SELECT id FROM @ids;";
         return procedures.run(actor, con -> {
-            try (PreparedStatement ps = con.prepareStatement(sql)) {
+            try (PreparedStatement ps = con.prepareStatement(batch)) {
                 bind(ps, values);
                 try (ResultSet rs = ps.executeQuery()) {
                     rs.next();

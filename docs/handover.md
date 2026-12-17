@@ -329,6 +329,8 @@ Her gün iki commit'ten sonra güncellenir. "Nasıl anlatırım" kısmı sunum h
 1. **DELETE yoktu.** PDF REST için GET/POST/PUT/DELETE ve yönetici için "silebilecek" diyor. Oda tipi, oda, sezon fiyatı, ek hizmet ve personel için `DELETE ...?version=` eklendi (`AdminCatalogRepository.delete`, `StaffService.delete`). Yönetici ekranlarında iki adımlı "Sil" düğmesi (`components/DeleteButton.tsx`). Postman'a 05 klasörü.
 2. **Entity katmanı yoktu.** `backend/.../entity/` altında 14 JPA entity (13 ödev tablosu + otel), `@Immutable`, açılışta `ddl-auto: validate`. `EntityMappingTest` eşlemeyi veritabanısız denetler.
 
+**CI'ın yakaladığı hata:** Postman 05 ilk koşuda yönetici "yeni sezon fiyatı" isteğinde 500 aldı. Sebep: `rooms` ve `season_prices` tablolarında trigger var ve SQL Server trigger'lı tabloda `INSERT ... OUTPUT INSERTED.id` cümlesini `INTO` olmadan kabul etmez (hata 334). Yani ekrandan yeni oda ve yeni sezon eklemek baştan beri bozuktu; birim testler veritabanını taklit ettiği için göremedi. `AdminCatalogRepository.insert` artık id'yi `OUTPUT ... INTO @ids` ile tablo değişkenine yazıp okuyor. Postman'a oda ekle/sil adımları da eklendi.
+
 **Nasıl anlatırım:**
 - Silince geçmiş bozulmaz mı? Bozulmaz, çünkü karar veritabanında. Kullanılmış oda tipinin odası, odanın rezervasyonu, sezonun satılmış gecesi (`reservation_nights.season_price_id`), hizmetin konaklama satırı, personelin hesabı veya check-in kaydı varsa FK (`NO ACTION`) DELETE'i 547 hatasıyla reddeder. API bunu 409 IN_USE'a çevirir. Yalnız hiç kullanılmamış (yanlış girilmiş) kayıt silinir.
 - Neden otel silinmiyor? Tüm kataloğun kökü; tek bir yanlış tık her şeyi kilitlerdi. Pasifleştirme yeterli.

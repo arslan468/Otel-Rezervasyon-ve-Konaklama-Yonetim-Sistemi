@@ -273,16 +273,17 @@ Böylece kayan nokta yuvarlama hatası olmaz ve tek doğruluk kaynağı veritaba
 | SQL testleri | 14 dosya | Gerçek SQL Server 2022 |
 | İndeks ölçümü | 1 betik | 60.000 satır |
 | Backend birim testleri | 119 | JUnit 5, Mockito, `@WebMvcTest` |
-| Uçtan uca API | 39 istek, 5 klasör | Postman + newman, gerçek backend ve veritabanı |
+| Uçtan uca API | 41 istek, 5 klasör | Postman + newman, gerçek backend ve veritabanı |
 | Frontend | tip denetimi + derleme | `tsc -b`, Vite |
 
 Hepsi her PR'da GitHub Actions'ta koşar. Postman testi, backend'i canlıdaki gibi az yetkili
 `otel_app` kullanıcısıyla başlatır.
 
-Uçtan uca test eklendiğinde birim testlerin göremediği üç gerçek hata yakalandı ve düzeltildi:
+Uçtan uca testler birim testlerin göremediği dört gerçek hata yakaladı ve düzeltildi:
 1. Türkçe collation'da `LOWER('I')` noktasız ı verdiği için demo misafir e-postası bozuktu.
 2. Örnek veri sabah yüklenince bazı check-in saatleri gelecekte kalıyordu ve check-out'u engelliyordu.
 3. Var olmayan adres 404 yerine 500 dönüyordu.
+4. Yönetici yeni oda veya yeni sezon fiyatı eklerken 500 alıyordu: SQL Server, trigger'ı olan tabloda `INSERT ... OUTPUT` cümlesine `INTO` olmadan izin vermez (hata 334). id artık bir tablo değişkenine yazılıp oradan okunuyor (Gün 18, Postman 05).
 
 İş kuralı -> test eşlemesinin tamamı: `docs/test-report.md`.
 

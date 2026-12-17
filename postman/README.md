@@ -6,7 +6,7 @@ yetkisiz erişim (401/403, kurcalanmış JWT).
 
 | Dosya | Ne işe yarar |
 | --- | --- |
-| `anadolu-hotels.postman_collection.json` | Postman'a içe aktarılan koleksiyon (39 istek, 5 klasör) |
+| `anadolu-hotels.postman_collection.json` | Postman'a içe aktarılan koleksiyon (41 istek, 5 klasör) |
 | `anadolu-hotels.postman_environment.json` | Ortam: `baseUrl` ve demo hesap e-postaları. `demoPassword` boştur |
 | `build_collection.py` | Koleksiyonu üreten betik. İstekler ve test betikleri burada yorumlu olarak yazılır |
 
