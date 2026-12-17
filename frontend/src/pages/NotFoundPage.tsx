@@ -2,8 +2,9 @@
 // pages/NotFoundPage.tsx — tanımsız adresler için 404 sayfası
 // -----------------------------------------------------------------------------
 // AppRoutes'taki path="*" rotası, hiçbir rotaya uymayan adreste bunu çizer. Cloudflare
-// Pages'teki public/_redirects her adresi index.html'e yönlendirdiği için sunucu 404
-// vermez; "bulunamadı" kararını istemci tarafı yönlendirici verir.
+// Pages, projede 404.html olmadığında bilinmeyen her adrese index.html'i verir (tek sayfalı
+// uygulama davranışı); bu yüzden sunucu 404 vermez, "bulunamadı" kararını istemci tarafı
+// yönlendirici verir.
 // =============================================================================
 import { Link } from 'react-router'
 import { EmptyState } from '../components/EmptyState'

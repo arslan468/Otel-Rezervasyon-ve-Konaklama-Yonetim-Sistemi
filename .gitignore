@@ -32,3 +32,6 @@ mssql-data/
 *.code-workspace
 .DS_Store
 Thumbs.db
+
+# Wrangler yerel önbelleği (hesap bilgisi içerir)
+.wrangler/
