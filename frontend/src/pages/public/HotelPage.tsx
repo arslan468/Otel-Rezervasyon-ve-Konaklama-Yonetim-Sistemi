@@ -8,7 +8,11 @@
 // (ör. otel yok -> 404) tüm sayfa hata durumuna geçer.
 // "Bu otelde müsaitlik ara" bağlantısı otel numarasını /search?hotelId=.. ile
 // AvailabilityPage'e taşır; form o oteli seçili açılır.
-// BAĞLANTILAR: api/hotels.ts, components/Money (taban fiyat), components/Rating.
+// MODERN ARAYÜZ (17 Ara): sayfa üstünde şehir fotoğraflı geniş başlık (hotel-hero),
+// her oda tipinde temsili oda fotoğrafı (media/images.ts roomImage), kaydırınca beliren
+// kartlar (Reveal). Veri ve istekler değişmedi; yalnız görünüm yenilendi.
+// BAĞLANTILAR: api/hotels.ts, components/Money (taban fiyat), components/Rating,
+// components/SmartImage + Reveal, stiller styles/pages.css "HotelPage" bölümü.
 // =============================================================================
 import { Link, useParams } from 'react-router'
 import { fetchHotel, fetchRoomTypes } from '../../api/hotels'
@@ -18,6 +22,9 @@ import { ErrorNotice } from '../../components/ErrorNotice'
 import { LoadingState } from '../../components/LoadingState'
 import { Money } from '../../components/Money'
 import { Rating } from '../../components/Rating'
+import { Reveal } from '../../components/Reveal'
+import { SmartImage } from '../../components/SmartImage'
+import { hotelImage, roomImage } from '../../media/images'
 
 export function HotelPage() {
   // useParams adresin değişken kısmını metin olarak verir ("/hotels/2" -> "2").
@@ -40,19 +47,26 @@ export function HotelPage() {
   const { hotel, roomTypes } = state.data
   return (
     <article className="hotel-detail">
-      {/* Geri dönüş bağlantısı: "breadcrumb" (sayfa yolu) */}
-      <nav aria-label="Sayfa yolu" className="breadcrumb"><Link to="/">Oteller</Link> / {hotel.name}</nav>
-
-      <header className="page-header">
-        <h1>{hotel.name}</h1>
-        <p>{hotel.city} · {hotel.address}</p>
-        <Rating average={hotel.averageRating} count={hotel.reviewCount} />
+      {/* Şehir fotoğraflı geniş başlık: fotoğraf + koyu degrade + yazılar. */}
+      <header className="hotel-hero full-bleed">
+        <SmartImage photo={hotelImage(hotel)} src={hotel.coverImageUrl} className="hotel-hero__bg" eager
+                    alt={`${hotel.city} şehrinden temsili görünüm`} />
+        <div className="hotel-hero__shade" aria-hidden="true" />
+        <div className="container hotel-hero__content">
+          {/* Geri dönüş bağlantısı: "breadcrumb" (sayfa yolu) */}
+          <nav aria-label="Sayfa yolu" className="breadcrumb breadcrumb--light"><Link to="/">Oteller</Link> / {hotel.name}</nav>
+          <p className="eyebrow">{hotel.city}</p>
+          <h1>{hotel.name}</h1>
+          <p className="hotel-hero__address">{hotel.address}</p>
+          <div className="hotel-hero__meta">
+            <Rating average={hotel.averageRating} count={hotel.reviewCount} />
+            <Link to={`/search?hotelId=${hotel.id}`} className="btn btn--primary">Müsaitlik ara</Link>
+          </div>
+        </div>
       </header>
 
-      {hotel.coverImageUrl && <img className="hotel-detail__image" src={hotel.coverImageUrl} alt={`${hotel.name} görünümü`} />}
-
       <div className="hotel-detail__grid">
-        <section className="card">
+        <Reveal as="section" className="card card--lift">
           <h2>Otel hakkında</h2>
           {hotel.description && <p>{hotel.description}</p>}
           {/* <dl>: tanım listesi; etiket-değer çiftleri için anlamsal olarak doğru HTML öğesi. */}
@@ -62,35 +76,45 @@ export function HotelPage() {
             <dt>Telefon</dt><dd><a href={`tel:${hotel.phone}`}>{hotel.phone}</a></dd>
             <dt>E-posta</dt><dd><a href={`mailto:${hotel.contactEmail}`}>{hotel.contactEmail}</a></dd>
           </dl>
-        </section>
+        </Reveal>
 
-        <section className="card">
+        <Reveal as="section" className="card card--lift" delay={100}>
           <h2>Olanaklar</h2>
           {/* hotel_amenities ara tablosu (çoka-çok ilişki): bir otelin birden çok olanağı olur. */}
           {hotel.amenities.length === 0
             ? <p className="muted">Bu otel için olanak bilgisi girilmemiş.</p>
             : <ul className="amenities">{hotel.amenities.map((a) => <li key={a.id}>{a.name}</li>)}</ul>}
-        </section>
+        </Reveal>
       </div>
 
       <section className="room-types">
         <div className="section-header">
-          <h2>Oda tipleri</h2>
-          <Link to={`/search?hotelId=${hotel.id}`} className="btn btn--primary">Bu otelde müsaitlik ara</Link>
+          <div>
+            <p className="eyebrow">Konaklama</p>
+            <h2>Oda tipleri</h2>
+          </div>
+          <Link to={`/search?hotelId=${hotel.id}`} className="btn btn--secondary">Bu otelde müsaitlik ara</Link>
         </div>
         {roomTypes.length === 0
           ? <EmptyState title="Satışta oda tipi yok" />
           : (
-            <div className="card-grid">
-              {roomTypes.map((rt) => (
-                <div key={rt.id} className="card room-type">
-                  <h3>{rt.name}</h3>
-                  <p className="muted">En fazla {rt.capacity} kişi</p>
-                  {rt.description && <p>{rt.description}</p>}
-                  {/* Taban fiyat: sezon fiyatı tanımlı gecelerde gerçek fiyat farklıdır;
-                      kesin tutar müsaitlik aramasında gece gece hesaplanır (fn_night_prices). */}
-                  <p className="room-type__price">Gecelik başlangıç fiyatı: <Money amount={rt.basePrice} /></p>
-                </div>
+            <div className="room-grid-cards">
+              {roomTypes.map((rt, i) => (
+                <Reveal key={rt.id} as="article" className="room-card" delay={i * 90}>
+                  {/* Temsili oda fotoğrafı: oda tipi koduna göre (STANDARD/DELUXE/SUITE). */}
+                  <div className="room-card__media">
+                    <SmartImage photo={roomImage(rt.code || rt.name)} sizes="(max-width: 700px) 100vw, 33vw" />
+                    <span className="room-card__capacity">{rt.capacity} kişi</span>
+                  </div>
+                  <div className="room-card__body">
+                    <h3>{rt.name}</h3>
+                    {rt.description && <p className="muted">{rt.description}</p>}
+                    {/* Taban fiyat: sezon fiyatı tanımlı gecelerde gerçek fiyat farklıdır;
+                        kesin tutar müsaitlik aramasında gece gece hesaplanır (fn_night_prices). */}
+                    <p className="room-card__price"><span>Gecelik</span> <Money amount={rt.basePrice} /> <span>’den başlayan</span></p>
+                    <Link to={`/search?hotelId=${hotel.id}`} className="btn btn--primary btn--block">Tarih seç</Link>
+                  </div>
+                </Reveal>
               ))}
             </div>
           )}

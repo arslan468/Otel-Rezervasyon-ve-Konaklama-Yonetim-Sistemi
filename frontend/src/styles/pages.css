@@ -3,58 +3,259 @@
    -----------------------------------------------------------------------------
    Ortak bileşenler components.css'te; burada yalnız tek bir sayfanın düzeni var.
    Her blok başındaki yorum hangi sayfaya ait olduğunu söyler. main.tsx içe aktarır.
+   Modern arayüz (17 Ara): hero + hızlı arama, otel kartları, özellik bölümü, otel başlık
+   fotoğrafı, oda kartları, fotoğraflı giriş ekranı.
    ============================================================================= */
 
 /* Ortak küçük yardımcılar */
 .muted { color: var(--color-muted); }
 .stack { display: flex; flex-direction: column; gap: var(--space-4); }
-.section-header { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); flex-wrap: wrap; margin-bottom: var(--space-4); }
+.section-header { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--space-4); flex-wrap: wrap; margin-bottom: var(--space-5); }
+.section-header h2 { margin: 0; }
+.section { padding: var(--space-8) 0 0; }
+.section-heading { text-align: center; max-width: 640px; margin: 0 auto var(--space-6); }
 
-/* ---- HomePage: karşılama alanı ve otel kartları ---- */
-.hero { padding: var(--space-5) 0 var(--space-6); }
-.hero p { font-size: 1.1rem; max-width: 60ch; }
-.hotel-card { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
-.hotel-card > :not(.hotel-card__image) { padding: 0 var(--space-5); }
-.hotel-card__image { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; margin-bottom: var(--space-4); }
-/* Fotoğrafı olmayan otel için marka renklerinde yer tutucu */
-.hotel-card__image--empty { background: linear-gradient(135deg, var(--color-navy), var(--color-navy-soft)); }
-.hotel-card__title { font-size: 1.25rem; margin-bottom: var(--space-1); }
+/* =============================================================================
+   HomePage
+   ============================================================================= */
+
+/* ---- Hero: ekran yüksekliğinde fotoğraf + koyu degrade + yazı + arama ---- */
+.hero {
+  position: relative; isolation: isolate; overflow: hidden; color: #fff;
+  min-height: min(92vh, 860px); display: flex; align-items: center;
+  padding: calc(var(--header-height) + var(--space-7)) 0 var(--space-8);
+}
+/* Arka plan fotoğrafı tüm alanı kaplar; Ken Burns: 18 sn'de yavaşça uzaklaşır. */
+.hero__bg { position: absolute; inset: 0; z-index: -2; }
+.hero__bg img { animation: kenBurns 18s var(--ease-out) both; }
+/* Degrade: altta ve solda koyu (yazının olduğu yer), sağ üstte fotoğraf daha görünür. */
+.hero__shade {
+  position: absolute; inset: 0; z-index: -1;
+  background:
+    linear-gradient(180deg, rgb(11 20 36 / 70%) 0%, rgb(11 20 36 / 25%) 35%, rgb(11 20 36 / 85%) 100%),
+    linear-gradient(90deg, rgb(11 20 36 / 75%) 0%, transparent 70%);
+}
+.hero__content { position: relative; }
+/* Yazılar sırayla belirir: her öğe 120 ms sonra (animation-delay). both: başlamadan önce gizli. */
+.hero__content > * { animation: fadeUp 0.9s var(--ease-out) both; }
+.hero__content > :nth-child(2) { animation-delay: 0.12s; }
+.hero__content > :nth-child(3) { animation-delay: 0.24s; }
+.hero__content > :nth-child(4) { animation-delay: 0.36s; }
+.hero__eyebrow { color: var(--color-gold-light); }
+.hero__title { color: #fff; font-size: clamp(2.4rem, 4.6vw + 1rem, 4.6rem); max-width: 16ch; margin-bottom: var(--space-4); }
+.hero__lead { font-size: clamp(1.05rem, 0.5vw + 0.95rem, 1.25rem); max-width: 56ch; color: rgb(255 255 255 / 85%); margin-bottom: var(--space-6); }
+
+/* ---- Hızlı arama kutusu (cam panel) ---- */
+.quick-search {
+  display: grid; gap: var(--space-2); align-items: end;
+  grid-template-columns: 1.6fr 1fr 1fr 0.6fr auto;
+  max-width: 980px; padding: var(--space-3);
+  background: rgb(255 255 255 / 12%); border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg); backdrop-filter: var(--glass-blur);
+  box-shadow: 0 30px 60px rgb(0 0 0 / 25%);
+}
+.quick-search__field { min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: var(--space-2) var(--space-3);
+  background: rgb(255 255 255 / 92%); border-radius: var(--radius-md); color: var(--color-navy); }
+.quick-search__field span { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-copper); }
+.quick-search__field select, .quick-search__field input {
+  border: 0; background: transparent; font: inherit; font-weight: 600; color: var(--color-navy); padding: 2px 0; min-height: 28px; width: 100%;
+}
+.quick-search__field select:focus, .quick-search__field input:focus { outline: none; }
+.quick-search__field:focus-within { box-shadow: 0 0 0 3px var(--color-gold); }
+.quick-search__submit { height: 100%; min-height: 60px; border-radius: var(--radius-md); }
+@media (max-width: 900px) {
+  .quick-search { grid-template-columns: 1fr 1fr; }
+  /* Otel, kişi ve düğme tam satır; tarihler yan yana. min-width: 0 tarih kutusunun taşmasını önler. */
+  .quick-search__field:first-child, .quick-search__field--small, .quick-search__submit { grid-column: 1 / -1; }
+}
+
+/* ---- Rakamlar şeridi: hero'nun altına taşan beyaz kart ---- */
+.stats-strip {
+  position: relative; z-index: 2; margin-top: calc(var(--space-7) * -1);
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  background: var(--color-paper); border-radius: var(--radius-lg); box-shadow: var(--shadow-lift);
+  padding: var(--space-5) var(--space-4);
+}
+.stats-strip > div { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; padding: 0 var(--space-3); }
+.stats-strip > div + div { border-left: 1px solid var(--color-line); }
+.stats-strip strong { font-variant-numeric: lining-nums; font-family: var(--font-serif); font-size: clamp(1.6rem, 1.5vw + 1rem, 2.3rem); color: var(--color-navy); line-height: 1.1; }
+.stats-strip span { color: var(--color-muted); font-size: 0.9rem; }
+@media (max-width: 700px) {
+  .stats-strip { grid-template-columns: repeat(2, 1fr); row-gap: var(--space-4); }
+  .stats-strip > div:nth-child(3) { border-left: 0; }
+}
+
+/* ---- Otel kartları: dikey fotoğraf, üstte şehir rozeti, altta ad + puan ---- */
+.hotel-grid { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.hotel-card {
+  position: relative; height: 100%; display: flex; flex-direction: column;
+  background: var(--color-paper); border-radius: var(--radius-lg); overflow: hidden;
+  box-shadow: var(--shadow-card); border: 1px solid var(--color-line);
+  transition: transform var(--duration-base) var(--ease-out), box-shadow var(--duration-base) var(--ease-out);
+}
+.hotel-card:hover { transform: translateY(-8px); box-shadow: var(--shadow-lift); }
+.hotel-card__media { position: relative; aspect-ratio: 4 / 5; overflow: hidden; }
+.hotel-card__media .smart-img { position: absolute; inset: 0; }
+/* Fotoğraf üzerine gelince 1.08 kat büyür (kap overflow: hidden, taşma görünmez). */
+.hotel-card__media img { transition: opacity var(--duration-slow) var(--ease-out), transform 1.2s var(--ease-out); }
+.hotel-card:hover .hotel-card__media img { transform: scale(1.08); }
+/* Fotoğrafın altına doğru koyulaşan perde: rozet ve kenar daha belirgin. */
+.hotel-card__media::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 55%, rgb(11 20 36 / 55%)); pointer-events: none; }
+.hotel-card__city {
+  position: absolute; left: var(--space-4); bottom: var(--space-4); z-index: 1;
+  padding: 6px var(--space-3); border-radius: var(--radius-pill);
+  background: rgb(255 255 255 / 18%); border: 1px solid rgb(255 255 255 / 35%); backdrop-filter: blur(10px);
+  color: #fff; font-weight: 600; font-size: 0.9rem; letter-spacing: 0.02em;
+}
+.hotel-card__body { padding: var(--space-4) var(--space-5) var(--space-5); display: flex; flex-direction: column; gap: var(--space-1); flex: 1; }
+.hotel-card__title { font-size: 1.35rem; margin: 0; }
 .hotel-card__title a { color: var(--color-navy); text-decoration: none; }
 /* Kartın tamamı tıklanabilsin: bağlantının ::after'ı kartı kaplar. */
-.hotel-card { position: relative; }
-.hotel-card__title a::after { content: ""; position: absolute; inset: 0; }
-.hotel-card__city { color: var(--color-muted); margin-bottom: var(--space-2); }
-.rating { margin-bottom: var(--space-5); }
+.hotel-card__title a::after { content: ""; position: absolute; inset: 0; z-index: 2; }
+.hotel-card__cta { margin-top: auto; padding-top: var(--space-2); color: var(--color-copper); font-weight: 600; font-size: 0.92rem; }
+.hotel-card__cta .arrow { display: inline-block; transition: transform var(--duration-base) var(--ease-out); }
+.hotel-card:hover .hotel-card__cta .arrow { transform: translateX(6px); }
+.rating { margin: 0; }
+.rating strong { color: var(--color-navy); }
 .rating__count, .rating--none { color: var(--color-muted); font-size: 0.9rem; }
 
-/* ---- HotelPage: ayrıntı ---- */
+/* ---- "Neden biz" bölümü: solda fotoğraf + yüzen rozet, sağda özellik listesi ---- */
+.feature-split { display: grid; gap: var(--space-7); grid-template-columns: 1fr 1fr; align-items: center; }
+.feature-split__media { position: relative; }
+.feature-split__img { aspect-ratio: 5 / 6; border-radius: var(--radius-lg); box-shadow: var(--shadow-lift); }
+/* Fotoğrafın köşesinden taşan, yavaşça yüzen (float) bilgi kartı. */
+.floating-badge {
+  position: absolute; right: calc(var(--space-5) * -1); bottom: var(--space-6);
+  display: flex; flex-direction: column; gap: 2px; max-width: 240px;
+  background: var(--color-paper); border-radius: var(--radius-md); padding: var(--space-4) var(--space-5);
+  box-shadow: var(--shadow-lift); animation: float 5s ease-in-out infinite;
+}
+.floating-badge strong { font-family: var(--font-serif); font-size: 1.15rem; }
+.floating-badge span { color: var(--color-muted); font-size: 0.88rem; }
+.feature-list { list-style: none; padding: 0; margin: var(--space-5) 0 var(--space-6); display: grid; gap: var(--space-4); }
+.feature-list li { display: flex; gap: var(--space-4); align-items: flex-start; }
+.feature-list p { margin: 0; color: var(--color-muted); }
+.feature-list__icon {
+  flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px;
+  background: var(--gradient-gold); color: var(--color-ink); font-size: 1.2rem; font-weight: 700; box-shadow: 0 6px 16px rgb(201 164 92 / 30%);
+}
+@media (max-width: 900px) {
+  .feature-split { grid-template-columns: 1fr; }
+  .floating-badge { right: var(--space-4); }
+}
+
+/* =============================================================================
+   HotelPage
+   ============================================================================= */
 .breadcrumb { font-size: 0.9rem; color: var(--color-muted); margin-bottom: var(--space-3); }
+.breadcrumb--light, .breadcrumb--light a { color: rgb(255 255 255 / 80%); }
+.breadcrumb--light a:hover { color: #fff; }
+
+/* Şehir fotoğraflı başlık: menünün altından başlar (negatif üst boşluk), alt köşeleri yuvarlak. */
+.hotel-hero {
+  position: relative; isolation: isolate; overflow: hidden; color: #fff;
+  margin-top: calc((var(--header-height) + var(--space-6)) * -1); margin-bottom: var(--space-7);
+  min-height: 480px; display: flex; align-items: flex-end;
+  padding: calc(var(--header-height) + var(--space-7)) 0 var(--space-7);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+.hotel-hero__bg { position: absolute; inset: 0; z-index: -2; }
+.hotel-hero__bg img { animation: kenBurns 14s var(--ease-out) both; }
+.hotel-hero__shade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgb(11 20 36 / 55%) 0%, rgb(11 20 36 / 20%) 40%, rgb(11 20 36 / 88%) 100%); }
+.hotel-hero__content > * { animation: fadeUp 0.8s var(--ease-out) both; }
+.hotel-hero__content > :nth-child(3) { animation-delay: 0.1s; }
+.hotel-hero__content > :nth-child(4) { animation-delay: 0.2s; }
+.hotel-hero__content > :nth-child(5) { animation-delay: 0.3s; }
+.hotel-hero h1 { color: #fff; font-size: clamp(2.2rem, 3.5vw + 1rem, 3.8rem); margin-bottom: var(--space-2); }
+.hotel-hero .eyebrow { color: var(--color-gold-light); }
+.hotel-hero__address { color: rgb(255 255 255 / 80%); }
+.hotel-hero__meta { display: flex; align-items: center; gap: var(--space-5); flex-wrap: wrap; margin-top: var(--space-4); }
+.hotel-hero .rating, .hotel-hero .rating strong, .hotel-hero .rating__count, .hotel-hero .rating--none { color: #fff; }
+
 .hotel-detail__image { width: 100%; max-height: 420px; object-fit: cover; border-radius: var(--radius-lg); margin-bottom: var(--space-5); }
-.hotel-detail__grid { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); margin-bottom: var(--space-6); }
+.hotel-detail__grid { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); margin-bottom: var(--space-8); }
 /* Tanım listesi iki sütun: solda etiket, sağda değer */
-.facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-4); margin: 0; }
-.facts dt { font-weight: 600; }
-.facts dd { margin: 0; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-3) var(--space-5); margin: 0; }
+.facts dt { font-weight: 600; color: var(--color-muted); }
+.facts dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; } /* uzun e-posta dar ekranda kartı taşmasın */
 .amenities { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; padding: 0; margin: 0; }
-.amenities li { background: var(--color-cream); border: 1px solid var(--color-line); border-radius: 999px; padding: 2px var(--space-3); font-size: 0.9rem; }
+.amenities li {
+  background: var(--color-cream); border: 1px solid var(--color-line); border-radius: var(--radius-pill);
+  padding: 6px var(--space-4); font-size: 0.9rem; font-weight: 500;
+  transition: background-color var(--duration-fast), border-color var(--duration-fast), transform var(--duration-fast);
+}
+.amenities li::before { content: "✦ "; color: var(--color-gold); }
+.amenities li:hover { background: #fff; border-color: var(--color-gold); transform: translateY(-2px); }
 .room-type__price { font-weight: 600; margin: 0; }
 
-/* ---- AvailabilityPage: arama formu ve sonuçlar ---- */
-.search-form { margin-bottom: var(--space-6); }
-.results h2 { font-size: 1.2rem; margin-bottom: var(--space-4); }
-.option { margin-bottom: var(--space-4); }
-.option__main { display: flex; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
-.option__price { display: flex; flex-direction: column; align-items: flex-end; }
-.option__total { font-size: 1.4rem; font-weight: 700; }
-.option details { margin-top: var(--space-3); }
+/* ---- Oda kartları ---- */
+.room-grid-cards { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
+.room-card {
+  display: flex; flex-direction: column; background: var(--color-paper); border-radius: var(--radius-lg); overflow: hidden;
+  border: 1px solid var(--color-line); box-shadow: var(--shadow-card);
+  transition: transform var(--duration-base) var(--ease-out), box-shadow var(--duration-base) var(--ease-out);
+}
+/* .reveal--visible ile birlikte: kart belirdikten sonra üzerine gelince yükselir. */
+.room-card.reveal--visible:hover { transform: translateY(-6px); box-shadow: var(--shadow-lift); }
+.room-card__media { position: relative; aspect-ratio: 16 / 11; }
+.room-card__media .smart-img { position: absolute; inset: 0; }
+.room-card:hover .room-card__media img { transform: scale(1.06); }
+.room-card__capacity {
+  position: absolute; top: var(--space-3); right: var(--space-3); padding: 4px var(--space-3); border-radius: var(--radius-pill);
+  background: rgb(11 20 36 / 70%); color: #fff; font-size: 0.82rem; font-weight: 600; backdrop-filter: blur(6px);
+}
+.room-card__body { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-5); flex: 1; }
+.room-card__body h3 { margin: 0; font-size: 1.4rem; }
+.room-card__price { margin: auto 0 var(--space-3); color: var(--color-muted); font-size: 0.9rem; }
+.room-card__price .money { font-family: var(--font-serif); font-size: 1.6rem; font-weight: 600; color: var(--color-navy); }
+
+/* =============================================================================
+   AvailabilityPage: arama formu ve sonuçlar
+   ============================================================================= */
+.search-form { margin-bottom: var(--space-6); border-top: 4px solid var(--color-gold); }
+.results h2 { font-size: 1.3rem; margin-bottom: var(--space-4); }
+/* Seçenek kartı: solda oda fotoğrafı, sağda bilgiler; dar ekranda fotoğraf üstte. */
+.option {
+  display: grid; grid-template-columns: 240px 1fr; gap: 0 var(--space-5); margin-bottom: var(--space-4);
+  padding: 0; overflow: hidden; animation: fadeUp 0.5s var(--ease-out) both;
+  transition: box-shadow var(--duration-base) var(--ease-out), transform var(--duration-base) var(--ease-out);
+}
+.option:hover { box-shadow: var(--shadow-lift); transform: translateY(-2px); }
+.option__media { grid-row: 1 / span 3; min-height: 200px; }
+.option > :not(.option__media) { padding-right: var(--space-5); }
+.option__main { display: flex; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; padding-top: var(--space-5); }
+.option__price { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-1); }
+.option__total { font-family: var(--font-serif); font-size: 1.7rem; font-weight: 600; }
+.option details { margin: var(--space-3) 0 var(--space-5); }
 .option summary { cursor: pointer; color: var(--color-copper); font-weight: 600; }
+@media (max-width: 700px) {
+  .option { grid-template-columns: 1fr; }
+  .option__media { grid-row: auto; aspect-ratio: 16 / 9; min-height: 0; }
+  .option > :not(.option__media) { padding: 0 var(--space-5); }
+}
 .nights { width: 100%; border-collapse: collapse; margin-top: var(--space-3); }
 .nights th, .nights td { text-align: left; padding: var(--space-2); border-bottom: 1px solid var(--color-line); }
 /* Fiyat sütunu sağa yaslı: rakamlar alt alta hizalanır */
 .nights th:last-child, .nights td:last-child { text-align: right; }
 
-/* ---- LoginPage / RegisterPage ---- */
-.auth-page { display: flex; justify-content: center; }
-.auth-card { width: 100%; max-width: 440px; }
-.auth-card--wide { max-width: 760px; }
+/* =============================================================================
+   LoginPage / RegisterPage: lobi fotoğrafı üstünde buzlu cam kart
+   ============================================================================= */
+.auth-page {
+  position: relative; isolation: isolate; display: flex; justify-content: center; align-items: center;
+  margin-top: calc((var(--header-height) + var(--space-6)) * -1); margin-bottom: calc(var(--space-8) * -1);
+  padding: calc(var(--header-height) + var(--space-7)) var(--space-4) var(--space-8);
+  min-height: 100vh;
+  /* --auth-bg TSX'te verilir (LOBBY_IMAGE). Önce degrade, altında fotoğraf; fotoğraf yoksa degrade kalır. */
+  background: linear-gradient(135deg, rgb(11 20 36 / 88%), rgb(26 44 77 / 72%)), var(--auth-bg, none) center / cover no-repeat, var(--color-ink);
+}
+.auth-card {
+  width: 100%; max-width: 460px;
+  background: rgb(255 255 255 / 94%); backdrop-filter: var(--glass-blur);
+  border: 1px solid rgb(255 255 255 / 60%); border-radius: var(--radius-lg);
+  box-shadow: 0 40px 80px rgb(0 0 0 / 35%); padding: var(--space-6) var(--space-6);
+  animation: fadeUp 0.7s var(--ease-out) both;
+}
+.auth-card h1 { font-size: 2rem; }
+.auth-card--wide { max-width: 800px; }
 .auth-card__switch { margin: var(--space-4) 0 0; }

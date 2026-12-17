@@ -1,43 +1,48 @@
 /* =============================================================================
-   styles/global.css — sayfa geneli temel kurallar
+   styles/global.css — sayfa geneli temel kurallar ve ortak animasyonlar
    -----------------------------------------------------------------------------
    Tarayıcı varsayılanlarını sadeleştirir (box-sizing, kenar boşlukları), gövde yazı tipini
    ve arka planı tokens.css değişkenlerinden ayarlar. main.tsx bu dosyayı bir kez içe aktarır.
+   Modern arayüz (17 Ara): yeni yazı tipleri, @keyframes animasyonları (fadeUp, shimmer,
+   kenBurns...), .full-bleed (kabı taşıp tam ekran genişliği), .eyebrow, .text-gradient.
    ============================================================================= */
 @import "./tokens.css";
 
 /* Genişlik hesabına kenarlık ve iç boşluk dahil: width: 100% taşma yapmaz. */
 *, *::before, *::after { box-sizing: border-box; }
 
-html { -webkit-text-size-adjust: 100%; }
+/* scroll-behavior: smooth -> sayfa içi bağlantılarda (#main) yumuşak kaydırma. */
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
 
 body {
   margin: 0;
   font-family: var(--font-sans);
   font-size: 16px;
-  line-height: 1.55;
+  line-height: 1.6;
   color: var(--color-navy);
   background: var(--color-cream);
+  /* Yazı tiplerinin kenarları macOS'ta daha ince ve net çizilir. */
+  -webkit-font-smoothing: antialiased;
+  /* full-bleed öğeler 100vw kullanır; dikey kaydırma çubuğu yatay taşma yaratmasın. */
+  overflow-x: hidden;
 }
 
-h1, h2, h3 { font-family: var(--font-serif); line-height: 1.2; margin: 0 0 var(--space-3); }
-h1 { font-size: clamp(1.75rem, 3vw + 1rem, 2.5rem); } /* ekran genişliğine göre akışkan boyut */
-h2 { font-size: 1.5rem; }
-h3 { font-size: 1.15rem; }
+h1, h2, h3 { font-family: var(--font-serif); line-height: 1.15; margin: 0 0 var(--space-3); letter-spacing: -0.01em; }
+h1 { font-size: clamp(2rem, 2.6vw + 1.2rem, 3.1rem); font-weight: 600; } /* ekran genişliğine göre akışkan boyut */
+h2 { font-size: clamp(1.5rem, 1.2vw + 1.1rem, 2.1rem); font-weight: 600; }
+h3 { font-size: 1.2rem; font-weight: 600; }
 p { margin: 0 0 var(--space-3); }
 
-a { color: var(--color-copper); }
+a { color: var(--color-copper); text-underline-offset: 3px; transition: color var(--duration-fast); }
 a:hover { color: var(--color-copper-dark); }
 
 img { max-width: 100%; display: block; }
 
-/* Klavyeyle gezinen kullanıcı odaklanılan öğeyi net görsün (erişilebilirlik). */
-:focus-visible { outline: 3px solid var(--color-copper); outline-offset: 2px; }
+/* Seçilen metin marka renginde. */
+::selection { background: var(--color-gold-light); color: var(--color-ink); }
 
-/* Hareket azaltma tercihi: animasyonlar (spinner) neredeyse anında biter. */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
-}
+/* Klavyeyle gezinen kullanıcı odaklanılan öğeyi net görsün (erişilebilirlik). */
+:focus-visible { outline: 3px solid var(--color-gold); outline-offset: 3px; border-radius: 4px; }
 
 /* Görünmez ama ekran okuyucunun okuduğu metin (ör. tablo başlığı açıklaması). */
 .visually-hidden {
@@ -45,5 +50,52 @@ img { max-width: 100%; display: block; }
   clip: rect(0 0 0 0); white-space: nowrap;
 }
 
+/* "İçeriğe geç" bağlantısı: normalde gizli, Tab ile odaklanınca sol üstte görünür. */
+.skip-link {
+  position: absolute; left: var(--space-4); top: -60px; z-index: 100;
+  background: var(--color-paper); color: var(--color-navy); padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-sm); box-shadow: var(--shadow-card); transition: top var(--duration-fast);
+}
+.skip-link:focus { top: var(--space-3); }
+
 /* Sayfa içeriğini ortalayan kap. */
-.container { width: 100%; max-width: var(--content-width); margin: 0 auto; padding: 0 var(--space-4); }
+.container { width: 100%; max-width: var(--content-width); margin: 0 auto; padding: 0 var(--space-5); }
+
+/* Kabın içindeyken tam ekran genişliğine taşan bölüm (hero, otel başlığı).
+   50% - 50vw: kabın ortasından ekranın soluna olan mesafe kadar sola kayar. */
+.full-bleed { width: 100vw; margin-left: calc(50% - 50vw); margin-right: calc(50% - 50vw); }
+
+/* Başlık üstündeki küçük, aralıklı büyük harf etiketi ("OTELLERİMİZ"). */
+.eyebrow {
+  font-family: var(--font-sans); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.18em;
+  text-transform: uppercase; color: var(--color-copper); margin-bottom: var(--space-2);
+}
+
+/* Altın degradeli yazı: background-clip: text metnin içini degradeyle doldurur.
+   background-size 200% + shine animasyonu ile ışık yavaşça kayar. */
+.text-gradient {
+  background: linear-gradient(100deg, #f6e3b4 0%, #d8b26a 35%, #fff2cf 50%, #d8b26a 65%, #f6e3b4 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: shine 6s linear infinite;
+}
+
+/* ---------------------------- Animasyonlar ----------------------------
+   Tüm @keyframes burada; bileşen dosyaları yalnız adlarını kullanır. */
+@keyframes spin { to { transform: rotate(360deg); } }                       /* yükleniyor halkası */
+@keyframes fadeUp { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } } /* iskelet parıltısı */
+@keyframes shine { to { background-position: -200% center; } }               /* degrade yazı */
+@keyframes kenBurns { from { transform: scale(1.12); } to { transform: scale(1); } } /* hero yakınlaşma */
+@keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+
+/* Hareket azaltma tercihi (işletim sistemi ayarı): animasyon ve geçişler neredeyse anında
+   biter, sonsuz döngüler durur. Baş dönmesi yaşayan kullanıcılar için (WCAG 2.3.3). */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

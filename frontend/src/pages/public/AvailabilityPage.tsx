@@ -14,6 +14,8 @@
 // yok, en fazla 30 gece; kişi 1–10). Amaç kullanıcıya anında geri bildirim; asıl kontrol
 // yine prosedürdedir (THROW 51010 -> 400 VALIDATION_ERROR -> ErrorNotice).
 // BAĞLANTILAR: api/hotels.ts searchAvailability, HotelPage'deki "müsaitlik ara" bağlantısı.
+// Modern arayüz (17 Ara): her seçenek kartında temsili oda fotoğrafı (SmartImage + media/images.ts).
+// Hero'daki hızlı arama (HomePage QuickSearch) da bu sayfaya aynı adres parametreleriyle gelir.
 // 14. gün: misafir girişliyse her sonuçta "Rezervasyon yap" düğmesi var: POST /reservations
 // (usp_create_reservation_hold) odayı 30 dk ayırır, ardından ayrıntı/ödeme sayfasına gidilir.
 // Aynı anda başka biri son odayı aldıysa prosedür 409 CONFLICT döner; mesaj kartta gösterilir.
@@ -33,6 +35,8 @@ import { ErrorNotice } from '../../components/ErrorNotice'
 import { FormField } from '../../components/FormField'
 import { LoadingState } from '../../components/LoadingState'
 import { Money } from '../../components/Money'
+import { SmartImage } from '../../components/SmartImage'
+import { roomImage } from '../../media/images'
 
 // Prosedürle aynı sınırlar (V005 usp_find_available_rooms, backend @Min(1) @Max(10)).
 const MAX_NIGHTS = 30
@@ -101,7 +105,8 @@ export function AvailabilityPage() {
 
   return (
     <section>
-      <header className="page-header">
+      <header className="page-header page-header--banner">
+        <p className="eyebrow">Rezervasyon</p>
         <h1>Müsaitlik ara</h1>
         <p>Fiyatlar gece gece hesaplanır; sezon dönemlerinde gecelik fiyat değişebilir.</p>
       </header>
@@ -201,6 +206,9 @@ function OptionCard({ option, query, canBook }: { option: AvailabilityOption; qu
 
   return (
     <article className="card option">
+      {/* Temsili oda fotoğrafı (modern arayüz, 17 Ara). Yanıtta oda tipi kodu olmadığı için
+          ada göre eşlenir: "Suit" -> suit fotoğrafı (media/images.ts roomImage). */}
+      <SmartImage photo={roomImage(option.roomTypeName)} className="option__media" sizes="(max-width: 700px) 100vw, 260px" />
       <div className="option__main">
         <div>
           <h3>{option.roomTypeName}</h3>

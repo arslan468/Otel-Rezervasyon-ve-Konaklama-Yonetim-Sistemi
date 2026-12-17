@@ -11,7 +11,8 @@ import { NavLink, Outlet } from 'react-router'
 export function AdminLayout() {
   return (
     <section>
-      <header className="page-header">
+      {/* panel-hero: koyu degrade panel başlığı (modern arayüz, styles/components.css). */}
+      <header className="page-header panel-hero">
         <h1>Yönetim</h1>
         <p>Dört otelin raporları, tanımları ve personeli. Rezervasyon ve ödeme değişiklikleri işlem geçmişinde izlenir.</p>
       </header>
