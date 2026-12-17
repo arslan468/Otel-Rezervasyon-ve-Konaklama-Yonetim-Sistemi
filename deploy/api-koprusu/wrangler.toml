@@ -1,0 +1,22 @@
+# =============================================================================
+# DOSYA : deploy/api-koprusu/wrangler.toml
+# AMAÇ  : API köprü Worker'ının Cloudflare ayarları (ad, giriş dosyası, tünel bağlantısı).
+# YAYIN : bu klasörde `npx wrangler deploy` (ayrıntı: docs/deploy.md, "API köprüsü").
+# =============================================================================
+
+# Worker'ın adı; adres https://otel-api.<hesap-alt-adı>.workers.dev olur.
+name = "otel-api"
+# Worker kodunun giriş dosyası.
+main = "src/index.js"
+# Cloudflare çalışma zamanı sürümü (bu tarihteki davranışlar sabitlenir).
+compatibility_date = "2026-12-01"
+# workers.dev adresini açık tut: frontend bu adrese istek atar (VITE_API_URL).
+workers_dev = true
+
+# Workers VPC bağlantısı: Cloudflare'de tanımlı "otel-backend" VPC Service'i.
+# O servis "otel-mac" tüneli üzerinden backend:8080 adresine gider.
+# service_id, `npx wrangler vpc service create` çıktısındaki kimliktir (gizli değildir).
+[[vpc_services]]
+binding = "BACKEND"
+service_id = "01a284b6-4f9d-72d1-ae10-e760a9018d8a"
+remote = true
