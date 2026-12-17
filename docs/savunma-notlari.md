@@ -130,7 +130,7 @@ Hocanın yazdığı sayılar daha erken bir duruma ait. Bugünkü durum (`databa
 | Fonksiyon | 8 |
 | View | 4 |
 | İndeks (V010 performans indeksleri 14 + diğerleri) | 17 |
-| Backend birim testi | 114 |
+| Backend birim testi | 119 |
 | SQL test dosyası | 14 |
 | Postman isteği | 32 |
 

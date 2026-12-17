@@ -12,6 +12,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import com.anadoluhotels.common.DomainEnums.RoomStatus;
+import com.anadoluhotels.common.DomainException;
 import com.anadoluhotels.dto.AdminCatalogDtos.ExtraServiceRequest;
 import com.anadoluhotels.dto.AdminCatalogDtos.ExtraServiceResponse;
 import com.anadoluhotels.dto.AdminCatalogDtos.HotelRequest;
@@ -238,6 +239,56 @@ public class AdminCatalogRepository {
                     rs.next();
                     return rs.getInt(1);
                 }
+            }
+        });
+    }
+
+    // ================================================================= silme (DELETE)
+
+    /**
+     * Fiziksel olarak silinebilen katalog kayıtları. Tablo adı kullanıcıdan gelmez, bu sabit
+     * listeden seçilir; bu yüzden SQL'e metin olarak eklenmesi güvenlidir (injection yok).
+     * Otel listede YOK: bütün kataloğun kökü, yalnızca pasifleştirilir. STAFF (personel) burada
+     * ama StaffService üzerinden kullanılır: giriş hesabı (users.staff_id), check-in yapan personel
+     * (stays) veya temizlik işi (cleaning_tasks) varsa FK yine 409 IN_USE ile engeller.
+     */
+    public enum Deletable {
+        ROOM_TYPE("dbo.room_types"), ROOM("dbo.rooms"), SEASON_PRICE("dbo.season_prices"),
+        EXTRA_SERVICE("dbo.extra_services"), STAFF("dbo.staff");
+
+        final String table;
+
+        Deletable(String table) {
+            this.table = table;
+        }
+    }
+
+    /**
+     * Kaydı siler (ödevin "yönetici silebilecek" ve REST DELETE maddesi, 18. gün).
+     *
+     * NASIL GÜVENLİ? Silme yalnızca kayıt hiçbir yerde kullanılmıyorsa olur ve bunu Java değil
+     * veritabanının yabancı anahtarları (FK) belirler: oda tipinin odası, odanın rezervasyonu,
+     * sezon fiyatının gecesi (reservation_nights), hizmetin konaklama satırı varsa SQL Server
+     * DELETE'i 547 hatasıyla reddeder. Bu hata burada 409 IN_USE'a çevrilir ve kullanıcıya
+     * "pasifleştirin" denir. Böylece geçmiş rezervasyon ve raporlar asla bozulmaz.
+     * Yanlışlıkla yeni oluşturulmuş, hiç kullanılmamış kayıtlar ise gerçekten silinebilir.
+     * row_version koşulu: başkası arada değiştirdiyse 0 satır döner, servis 409 VERSION_CONFLICT verir.
+     * @return silinen satır sayısı (0 veya 1)
+     */
+    public int delete(int actor, Deletable what, int id, String versionHex) {
+        byte[] rowVersion = CleaningRepository.parseVersion(versionHex == null ? "" : versionHex);
+        return procedures.run(actor, con -> {
+            try (PreparedStatement ps = con.prepareStatement(
+                    "DELETE FROM " + what.table + " WHERE id = ? AND row_version = ?")) {
+                ps.setInt(1, id);
+                ps.setBytes(2, rowVersion);
+                return ps.executeUpdate();
+            } catch (SQLException ex) {
+                if (ex.getErrorCode() == 547) {   // 547: FK (veya CHECK) kısıtı ihlali
+                    throw DomainException.conflict("IN_USE",
+                            "Bu kayıt geçmiş veya açık işlemlerde kullanıldığı için silinemez; pasifleştirebilirsiniz.");
+                }
+                throw ex;
             }
         });
     }

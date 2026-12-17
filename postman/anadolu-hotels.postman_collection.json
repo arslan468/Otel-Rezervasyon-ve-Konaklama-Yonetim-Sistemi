@@ -74,6 +74,18 @@
     {
       "key": "stayOffset",
       "value": ""
+    },
+    {
+      "key": "tempSeasonId",
+      "value": ""
+    },
+    {
+      "key": "tempSeasonVersion",
+      "value": ""
+    },
+    {
+      "key": "roomTypeVersion",
+      "value": ""
     }
   ],
   "item": [
@@ -1771,6 +1783,357 @@
                   "    pm.expect(r.reservationStatus).to.eql(\"COMPLETED\");",
                   "    pm.expect(r.roomStatus).to.eql(\"CLEANING\");",
                   "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 Yönetici silme (DELETE)",
+      "description": "Önce kimsenin kullanmadığı PASİF bir deneme sezonu açılır (pasif olduğu için çakışma trigger'ı tr_season_prices_validate devreye girmez, gerçek fiyatları etkilemez). Yanlış version ile silme 409 VERSION_CONFLICT, doğru version ile 204, ikinci silme 404 döner. Sonra demo verisinde rezervasyonu olan Suit oda tipi silinmeye çalışılır: FK engeller, 409 IN_USE. Son olarak resepsiyonist aynı ucu dener: 403 (yalnız ADMIN).",
+      "item": [
+        {
+          "name": "Deneme sezonu oluştur (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/season-prices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "season-prices"
+              ]
+            },
+            "description": "Pasif sezon: hiçbir gece bu fiyatla satılmaz, yani reservation_nights'ta izi yoktur.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomTypeId\": {{roomTypeId}},\n  \"name\": \"Postman silme denemesi\",\n  \"startDate\": \"2031-01-10\",\n  \"endDate\": \"2031-01-12\",\n  \"nightlyPrice\": \"999.00\",\n  \"isActive\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201\", () => pm.response.to.have.status(201));",
+                  "const p = pm.response.json();",
+                  "pm.collectionVariables.set(\"tempSeasonId\", p.id);",
+                  "pm.collectionVariables.set(\"tempSeasonVersion\", p.version);",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Eski version ile sil -> 409",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/season-prices/{{tempSeasonId}}?version=0000000000000000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "season-prices",
+                "{{tempSeasonId}}"
+              ],
+              "query": [
+                {
+                  "key": "version",
+                  "value": "0000000000000000"
+                }
+              ]
+            },
+            "description": "İyimser kilit: WHERE row_version = ? hiçbir satıra uymaz, kayıt durduğu için VERSION_CONFLICT."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409 döner\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Hata kodu VERSION_CONFLICT\", () => pm.expect(pm.response.json().code).to.eql(\"VERSION_CONFLICT\"));",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Doğru version ile sil -> 204",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/season-prices/{{tempSeasonId}}?version={{tempSeasonVersion}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "season-prices",
+                "{{tempSeasonId}}"
+              ],
+              "query": [
+                {
+                  "key": "version",
+                  "value": "{{tempSeasonVersion}}"
+                }
+              ]
+            },
+            "description": "Kayıt hiçbir yerde kullanılmıyor; fiziksel olarak silinir, gövde dönmez."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"204 No Content\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tekrar sil -> 404",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/season-prices/{{tempSeasonId}}?version={{tempSeasonVersion}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "season-prices",
+                "{{tempSeasonId}}"
+              ],
+              "query": [
+                {
+                  "key": "version",
+                  "value": "{{tempSeasonVersion}}"
+                }
+              ]
+            },
+            "description": "Kayıt artık yok: 0 satır silindi ve kayıt bulunamadı -> 404."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404 döner\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Hata kodu NOT_FOUND\", () => pm.expect(pm.response.json().code).to.eql(\"NOT_FOUND\"));",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Suit oda tipinin version'ı",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/hotels/{{hotelId}}/room-types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "hotels",
+                "{{hotelId}}",
+                "room-types"
+              ]
+            },
+            "description": "Yönetici listesi her satırda version taşır."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const t = pm.response.json().find(x => x.id === Number(pm.collectionVariables.get(\"roomTypeId\")));",
+                  "pm.test(\"Suit bulundu\", () => pm.expect(t).to.be.an(\"object\"));",
+                  "pm.collectionVariables.set(\"roomTypeVersion\", t.version);",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kullanılan oda tipini sil -> 409 IN_USE",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/room-types/{{roomTypeId}}?version={{roomTypeVersion}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "room-types",
+                "{{roomTypeId}}"
+              ],
+              "query": [
+                {
+                  "key": "version",
+                  "value": "{{roomTypeVersion}}"
+                }
+              ]
+            },
+            "description": "Bu tipe bağlı odalar ve rezervasyonlar var; FK (NO ACTION) DELETE'i 547 ile reddeder. Geçmiş bozulmaz, kullanıcıya pasifleştirme önerilir."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409 döner\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Hata kodu IN_USE\", () => pm.expect(pm.response.json().code).to.eql(\"IN_USE\"));",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Resepsiyonist silemez -> 403",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{receptionToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/room-types/{{roomTypeId}}?version={{roomTypeVersion}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "room-types",
+                "{{roomTypeId}}"
+              ],
+              "query": [
+                {
+                  "key": "version",
+                  "value": "{{roomTypeVersion}}"
+                }
+              ]
+            },
+            "description": "/api/v1/admin/** yalnız ADMIN rolüne açık (SecurityConfig)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403 döner\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Hata kodu FORBIDDEN\", () => pm.expect(pm.response.json().code).to.eql(\"FORBIDDEN\"));",
                   ""
                 ]
               }

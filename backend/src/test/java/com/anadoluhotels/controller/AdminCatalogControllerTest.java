@@ -2,7 +2,10 @@ package com.anadoluhotels.controller;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -121,5 +124,29 @@ class AdminCatalogControllerTest {
                                 + "\"basePrice\":\"9000.00\",\"isActive\":true,\"version\":\"00000000000007D0\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("VERSION_CONFLICT"));
+    }
+
+    // 18. gün: DELETE uçları. Silindi -> 204; kayıt kullanılıyorsa servis IN_USE fırlatır -> 409;
+    // version parametresi yoksa 400; resepsiyonist silemez -> 403.
+    @Test
+    void deleteReturns204AndInUseIs409() throws Exception {
+        when(currentUser.require()).thenReturn(admin);
+        mvc.perform(delete("/api/v1/admin/season-prices/8").param("version", "00000000000007D0")
+                        .header("Authorization", bearer(admin)))
+                .andExpect(status().isNoContent());
+        verify(catalog).deleteSeasonPrice(admin, 8, "00000000000007D0");
+
+        doThrow(DomainException.conflict("IN_USE", "Bu kayıt kullanıldığı için silinemez."))
+                .when(catalog).deleteRoomType(admin, 2, "00000000000007D0");
+        mvc.perform(delete("/api/v1/admin/room-types/2").param("version", "00000000000007D0")
+                        .header("Authorization", bearer(admin)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("IN_USE"));
+
+        mvc.perform(delete("/api/v1/admin/rooms/3").header("Authorization", bearer(admin)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(delete("/api/v1/admin/extra-services/4").param("version", "00")
+                        .header("Authorization", bearer(staff)))
+                .andExpect(status().isForbidden());
     }
 }

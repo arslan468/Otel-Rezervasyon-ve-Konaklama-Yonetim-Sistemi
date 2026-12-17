@@ -54,7 +54,13 @@ Tarayıcı (React)  ──HTTPS──>  Spring Boot REST API  ──JDBC──> 
 | Controller | HTTP isteğini alır, doğrular, DTO döner | `ReservationController` |
 | Service | Yetki ve iş akışı (hangi procedure, hangi sırayla) | `ReceptionService.checkOut` |
 | Repository | Procedure çağrısı veya SQL sorgusu | `ReceptionRepository`, `ProcedureExecutor` |
+| Entity | Tabloların Java modeli (13 ödev tablosu + otel), salt okunur | `entity/Reservation`, `entity/Stay` |
 | Veritabanı | Kurallar: kısıt, trigger, procedure, transaction | `usp_check_out` |
+
+Entity sınıfları (`backend/.../entity/`) tabloları ve aralarındaki yabancı anahtarları
+`@ManyToOne` ilişkileriyle modeller. Uygulama açılırken Hibernate `ddl-auto: validate` ile her
+entity'yi gerçek şemayla karşılaştırır; sütun veya tür uymazsa uygulama açılmaz. Entity'ler
+`@Immutable`'dır: yazmalar iş kurallarını uygulayan procedure'lerden geçer, ORM bunları atlayamaz.
 
 `ProcedureExecutor` her çağrıda işlemi yapan kullanıcıyı ve kaynağı (API veya JOB) SQL Server'ın
 `SESSION_CONTEXT`'ine yazar. Audit trigger'ları "kim yaptı" bilgisini buradan okur.
@@ -240,10 +246,10 @@ Kanıt: `database/seed/002_demo_data.sql`, `database/tests/08_demo_data_integrit
 
 ## 9. Backend
 
-- **Teknoloji:** Java 21, Spring Boot 4.1, Spring Security, JdbcTemplate (procedure'ler) + JPA (doğrulama).
+- **Teknoloji:** Java 21, Spring Boot 4.1, Spring Security, JdbcTemplate (procedure'ler ve sorgular) + JPA entity'leri (tablo modeli, açılışta şema doğrulaması).
 - **Kimlik doğrulama:** `POST /auth/login` BCrypt ile parolayı doğrular, 60 dakikalık HS256 JWT döner. Token'da kullanıcı no, rol, yayıncı ve bitiş zamanı vardır.
 - **Yetkilendirme:** URL düzeyinde rol (`/admin/**` ADMIN, `/reception/**` RECEPTION ve ADMIN, `/me/**` GUEST), kayıt düzeyinde `fn_actor_can_act`. Misafir başkasının rezervasyonunu 404 olarak görür (varlığı bile sızmaz).
-- **Uç noktalar:** Katalog ve müsaitlik (herkese açık), rezervasyon/ödeme/iptal, resepsiyon (bugün, check-in, hizmet, hesap, check-out, no-show, oda panosu, temizlik), yönetici (katalog CRUD, personel, raporlar, işlem geçmişi). GET, POST, PUT kullanılır. Silme yerine pasifleştirme tercih edildi (bölüm 16). Tam liste: Swagger `/swagger-ui.html`.
+- **Uç noktalar:** Katalog ve müsaitlik (herkese açık), rezervasyon/ödeme/iptal, resepsiyon (bugün, check-in, hizmet, hesap, check-out, no-show, oda panosu, temizlik), yönetici (katalog CRUD, personel, raporlar, işlem geçmişi). GET, POST, PUT ve DELETE kullanılır. Yönetici oda tipi, oda, sezon fiyatı, ek hizmet ve personeli silebilir: hiç kullanılmamış kayıt silinir (204), kullanılmış kayıt FK yüzünden 409 IN_USE alır ve pasifleştirilir (bölüm 16). Tam liste: Swagger `/swagger-ui.html`.
 - **Zamanlanmış işler:** `ReservationExpiryJob` (dakikada bir süre dolumu), `EmailOutboxJob` (dakikada bir onay e-postası).
 
 ## 10. Frontend
@@ -266,8 +272,8 @@ Böylece kayan nokta yuvarlama hatası olmaz ve tek doğruluk kaynağı veritaba
 | --- | --- | --- |
 | SQL testleri | 14 dosya | Gerçek SQL Server 2022 |
 | İndeks ölçümü | 1 betik | 60.000 satır |
-| Backend birim testleri | 114 | JUnit 5, Mockito, `@WebMvcTest` |
-| Uçtan uca API | 32 istek, 55 kontrol | Postman + newman, gerçek backend ve veritabanı |
+| Backend birim testleri | 119 | JUnit 5, Mockito, `@WebMvcTest` |
+| Uçtan uca API | 39 istek, 5 klasör | Postman + newman, gerçek backend ve veritabanı |
 | Frontend | tip denetimi + derleme | `tsc -b`, Vite |
 
 Hepsi her PR'da GitHub Actions'ta koşar. Postman testi, backend'i canlıdaki gibi az yetkili
@@ -318,7 +324,7 @@ Kurulum, yedek ve canlı kontrol listesi: `docs/deploy.md`.
 
 ## 16. Sınırlar ve geliştirme önerileri
 
-- **Silme yerine pasifleştirme:** Ödev yönetici için "silebilecek" der. Oda, oda tipi, hizmet ve personel geçmiş rezervasyon ve raporlarda kullanıldığı için fiziksel olarak silinmez, pasifleştirilir. Silme raporları ve işlem geçmişini bozardı (`docs/decisions.md`, 13 Aralık).
+- **Silme kuralı:** Ödev yönetici için "silebilecek" der. Oda tipi, oda, sezon fiyatı, ek hizmet ve personel `DELETE` ile silinebilir, ama yalnız hiçbir işlemde kullanılmamışsa (ör. yanlış girilmiş kayıt). Kullanılmış kaydı yabancı anahtarlar (`NO ACTION`) korur: SQL Server 547 hatası verir, API 409 IN_USE döner ve ekran pasifleştirmeyi önerir. Böylece raporlar ve işlem geçmişi hiçbir zaman bozulmaz. Otel silinmez, yalnız pasifleştirilir (`docs/decisions.md`, 17 Aralık).
 - **Ödemeler demo:** Gerçek ödeme altyapısı yoktur; tutar kuralları ve transaction gerçektir.
 - **Tek odalı rezervasyon:** Bir rezervasyon tek oda içindir.
 - Frontend için otomatik bileşen testi yoktur. Güvence tip denetimi ve uçtan uca API testleridir.

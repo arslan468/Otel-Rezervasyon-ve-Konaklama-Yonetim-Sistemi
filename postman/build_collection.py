@@ -23,6 +23,8 @@ KAPSAM (hocanın issue #23 soruları ve docs/test-report.md):
                               blokaj -> 409 ROOM_UNAVAILABLE (çakışan rezervasyon)
   04 Check-out ROLLBACK     : yanlış tutarla check-out 400; konaklama, rezervasyon ve oda durumu
                               değişmedi (usp_check_out tek transaction); isteğe bağlı doğru check-out
+  05 Yönetici silme (DELETE): kullanılmamış deneme sezonu: eski version 409, doğru version 204,
+                              tekrar 404; kullanılan oda tipi 409 IN_USE (FK); resepsiyon 403
 
 GİZLİ BİLGİ: Demo parolası dosyaya YAZILMAZ. Ortam dosyasında "demoPassword" boştur; Postman'da
 "Current value" alanına elle girilir (Current value dışa aktarılmaz, depoya gitmez).
@@ -450,6 +452,62 @@ FOLDER_04 = folder(
     ])
 
 
+# ---------------------------------------------------------------------------
+# 05 — Yönetici silme (REST DELETE)
+# Ödev "yönetici kayıt silebilecek" ve REST'te DELETE ister. Kural: hiç kullanılmamış kayıt
+# silinir (204); rezervasyonda kullanılmış kayıt veritabanı FK'si yüzünden silinemez (409 IN_USE).
+# Bağlantı: AdminCatalogController @DeleteMapping -> AdminCatalogService.delete ->
+# AdminCatalogRepository.delete (SQL hata 547 -> IN_USE).
+# ---------------------------------------------------------------------------
+FOLDER_05 = folder(
+    "05 Yönetici silme (DELETE)",
+    "Önce kimsenin kullanmadığı PASİF bir deneme sezonu açılır (pasif olduğu için çakışma "
+    "trigger'ı tr_season_prices_validate devreye girmez, gerçek fiyatları etkilemez). Yanlış "
+    "version ile silme 409 VERSION_CONFLICT, doğru version ile 204, ikinci silme 404 döner. "
+    "Sonra demo verisinde rezervasyonu olan Suit oda tipi silinmeye çalışılır: FK engeller, 409 IN_USE. "
+    "Son olarak resepsiyonist aynı ucu dener: 403 (yalnız ADMIN).",
+    [
+        request("Deneme sezonu oluştur (201)", "POST", "/api/v1/admin/season-prices", auth="{{adminToken}}",
+                body={"roomTypeId": "{{roomTypeId}}", "name": "Postman silme denemesi",
+                      "startDate": "2031-01-10", "endDate": "2031-01-12", "nightlyPrice": "999.00", "isActive": False},
+                description="Pasif sezon: hiçbir gece bu fiyatla satılmaz, yani reservation_nights'ta izi yoktur.",
+                test="""
+                    pm.test("201", () => pm.response.to.have.status(201));
+                    const p = pm.response.json();
+                    pm.collectionVariables.set("tempSeasonId", p.id);
+                    pm.collectionVariables.set("tempSeasonVersion", p.version);
+                """),
+        request("Eski version ile sil -> 409", "DELETE", "/api/v1/admin/season-prices/{{tempSeasonId}}",
+                auth="{{adminToken}}", query=[("version", "0000000000000000")],
+                description="İyimser kilit: WHERE row_version = ? hiçbir satıra uymaz, kayıt durduğu için VERSION_CONFLICT.",
+                test=expect_error(409, "VERSION_CONFLICT")),
+        request("Doğru version ile sil -> 204", "DELETE", "/api/v1/admin/season-prices/{{tempSeasonId}}",
+                auth="{{adminToken}}", query=[("version", "{{tempSeasonVersion}}")],
+                description="Kayıt hiçbir yerde kullanılmıyor; fiziksel olarak silinir, gövde dönmez.",
+                test="""pm.test("204 No Content", () => pm.response.to.have.status(204));"""),
+        request("Tekrar sil -> 404", "DELETE", "/api/v1/admin/season-prices/{{tempSeasonId}}",
+                auth="{{adminToken}}", query=[("version", "{{tempSeasonVersion}}")],
+                description="Kayıt artık yok: 0 satır silindi ve kayıt bulunamadı -> 404.",
+                test=expect_error(404, "NOT_FOUND")),
+        request("Suit oda tipinin version'ı", "GET", "/api/v1/admin/hotels/{{hotelId}}/room-types",
+                auth="{{adminToken}}", description="Yönetici listesi her satırda version taşır.",
+                test="""
+                    const t = pm.response.json().find(x => x.id === Number(pm.collectionVariables.get("roomTypeId")));
+                    pm.test("Suit bulundu", () => pm.expect(t).to.be.an("object"));
+                    pm.collectionVariables.set("roomTypeVersion", t.version);
+                """),
+        request("Kullanılan oda tipini sil -> 409 IN_USE", "DELETE", "/api/v1/admin/room-types/{{roomTypeId}}",
+                auth="{{adminToken}}", query=[("version", "{{roomTypeVersion}}")],
+                description="Bu tipe bağlı odalar ve rezervasyonlar var; FK (NO ACTION) DELETE'i 547 ile reddeder. "
+                            "Geçmiş bozulmaz, kullanıcıya pasifleştirme önerilir.",
+                test=expect_error(409, "IN_USE")),
+        request("Resepsiyonist silemez -> 403", "DELETE", "/api/v1/admin/room-types/{{roomTypeId}}",
+                auth="{{receptionToken}}", query=[("version", "{{roomTypeVersion}}")],
+                description="/api/v1/admin/** yalnız ADMIN rolüne açık (SecurityConfig).",
+                test=expect_error(403, "FORBIDDEN")),
+    ])
+
+
 def fix_raw_bodies(item):
     """
     JSON gövdede sayı olması gereken Postman değişkenlerini tırnaksız yapar ("{{roomTypeId}}" -> {{roomTypeId}})
@@ -484,8 +542,9 @@ def build():
         "event": [{"listen": "prerequest", "script": {"type": "text/javascript", "exec": lines(COLLECTION_PRE)}}],
         "variable": [{"key": k, "value": ""} for k in (
             "guestToken", "receptionToken", "adminToken", "hotelId", "roomTypeId", "reservationId", "roomAmount",
-            "payKey", "stayId", "stayReservationId", "balance", "stayOffset")],
-        "item": [FOLDER_01, FOLDER_02, FOLDER_03, FOLDER_04],
+            "payKey", "stayId", "stayReservationId", "balance", "stayOffset", "tempSeasonId", "tempSeasonVersion",
+            "roomTypeVersion")],
+        "item": [FOLDER_01, FOLDER_02, FOLDER_03, FOLDER_04, FOLDER_05],
     }
     for f in collection["item"]:
         fix_raw_bodies(f)

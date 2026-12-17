@@ -3,7 +3,10 @@ package com.anadoluhotels.controller;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -23,6 +26,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.anadoluhotels.common.DomainEnums.JobTitle;
 import com.anadoluhotels.common.DomainEnums.Role;
+import com.anadoluhotels.common.DomainException;
 import com.anadoluhotels.common.PageResponse;
 import com.anadoluhotels.config.ClockConfig;
 import com.anadoluhotels.config.SecurityConfig;
@@ -108,5 +112,20 @@ class AdminStaffControllerTest {
                 .andExpect(jsonPath("$.items[0].newValues").value("{\"status\":\"CONFIRMED\"}"))
                 .andExpect(jsonPath("$.items[0].source").value("API"))
                 .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    // DELETE /admin/staff/{id}: 204; hesabı olan personel 409 IN_USE (StaffService -> FK 547).
+    @Test
+    void deleteStaff() throws Exception {
+        when(currentUser.require()).thenReturn(admin);
+        mvc.perform(delete("/api/v1/admin/staff/21").param("version", "00000000000007D1").header("Authorization", bearer(admin)))
+                .andExpect(status().isNoContent());
+        verify(staff).delete(admin, 21, "00000000000007D1");
+
+        doThrow(DomainException.conflict("IN_USE", "Bu kayıt kullanıldığı için silinemez."))
+                .when(staff).delete(admin, 20, "00000000000007D1");
+        mvc.perform(delete("/api/v1/admin/staff/20").param("version", "00000000000007D1").header("Authorization", bearer(admin)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("IN_USE"));
     }
 }

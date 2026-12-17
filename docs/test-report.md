@@ -12,8 +12,8 @@ kırmızıysa PR birleştirilmez.
 | --- | --- | --- | --- | --- |
 | Veritabanı | Şema, kısıtlar, trigger'lar, stored procedure'ler, view'lar, indeksler, ROLLBACK | Gerçek SQL Server 2022 + `scripts/migrate.py test` | 14 dosya | `database` |
 | İndeks ölçümü | İndeksin okunan sayfa sayısını gerçekten düşürdüğü | `migrate.py benchmark` (60.000 satır) | 1 betik | `database` |
-| Backend birim | Servis kuralları, hata çevirisi, JWT, rol kuralları, işler (job) | JUnit 5, Mockito, `@WebMvcTest` | 114 | `backend` |
-| API uçtan uca | Gerçek backend + gerçek veritabanı üzerinde senaryolar | Postman koleksiyonu + newman | 32 istek | `api` |
+| Backend birim | Servis kuralları, hata çevirisi, JWT, rol kuralları, işler (job) | JUnit 5, Mockito, `@WebMvcTest` | 119 | `backend` |
+| API uçtan uca | Gerçek backend + gerçek veritabanı üzerinde senaryolar | Postman koleksiyonu + newman | 39 istek | `api` |
 | Frontend | Sıkı TypeScript tip denetimi ve derleme | `tsc -b` + Vite | derleme | `frontend` |
 | Paketleme | Docker imajı ve `docker-compose.yml` geçerliliği | Docker | 2 adım | `docker` |
 
@@ -43,6 +43,8 @@ READPAST, XACT_ABORT) yalnızca gerçek SQL Server'da doğru test edilir.
 | Rapor view'ları ve dönem raporu doğru toplar | SQL `11_reports_views`, `ReportServiceTest` |
 | Demo verisi tutarlı (800 rezervasyon) | SQL `08_demo_data_integrity` |
 | İndeksler var ve okuma sayısını düşürür | SQL `12_indexes`, `docs/index-benchmark.md` |
+| Kullanılmış katalog/personel kaydı silinemez, kullanılmamış silinir | Postman 05, `AdminCatalogServiceTest`, `StaffServiceTest` |
+| Entity'ler şemayla uyumlu (açılışta `ddl-auto: validate`) | `EntityMappingTest`; CI `api` işinde backend'in gerçek veritabanıyla açılması |
 
 ## 3. Postman koleksiyonu
 
@@ -55,6 +57,9 @@ Ayrıntı ve kurulum: `postman/README.md`. Klasörler:
    değişmediği, doğru ödeme, idempotent tekrar, odalar dolana kadar blokaj ve 409, boş oda kalmadığı.
 4. **Check-out ROLLBACK (9 istek):** açık konaklama, hesap, yanlış tutarla check-out 400, dört
    kanıt isteği, isteğe bağlı doğru check-out.
+5. **Yönetici silme (7 istek):** kullanılmamış deneme sezonu açılır; eski version ile silme 409,
+   doğru version ile 204, tekrar silme 404; rezervasyonu olan oda tipini silme 409 IN_USE (FK);
+   resepsiyonist aynı ucu dener, 403.
 
 Koleksiyon her çalıştırmada 120–300 gün sonrası arasında rastgele bir gün seçer. Böylece demo
 verisiyle çakışmaz ve art arda çalıştırılabilir.

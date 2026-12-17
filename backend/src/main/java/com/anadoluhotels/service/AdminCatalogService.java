@@ -132,6 +132,38 @@ public class AdminCatalogService {
                 "Ek hizmet");
     }
 
+    // ---------------------------------------------------------------- silme (18. gün)
+
+    /**
+     * DELETE uçlarının ortak kuralı. Kayıt kullanılıyorsa repository 409 IN_USE fırlatır.
+     * 0 satır silindiyse: kayıt hâlâ varsa sürüm farkı (409 VERSION_CONFLICT), yoksa 404.
+     * @param exists kaydın şu an var olup olmadığını okuyan sorgu
+     */
+    public void delete(UserAccount a, AdminCatalogRepository.Deletable what, int id, String version,
+                       Supplier<Optional<?>> exists, String label) {
+        requireVersion(version);
+        if (catalog.delete(a.id(), what, id, version) == 0) {
+            exists.get().orElseThrow(() -> DomainException.notFound(label + " bulunamadı."));
+            throw versionConflict(label);
+        }
+    }
+
+    public void deleteRoomType(UserAccount a, int id, String version) {
+        delete(a, AdminCatalogRepository.Deletable.ROOM_TYPE, id, version, () -> catalog.roomType(id), "Oda tipi");
+    }
+
+    public void deleteRoom(UserAccount a, int id, String version) {
+        delete(a, AdminCatalogRepository.Deletable.ROOM, id, version, () -> catalog.room(id), "Oda");
+    }
+
+    public void deleteSeasonPrice(UserAccount a, int id, String version) {
+        delete(a, AdminCatalogRepository.Deletable.SEASON_PRICE, id, version, () -> catalog.seasonPrice(id), "Sezon fiyatı");
+    }
+
+    public void deleteExtraService(UserAccount a, int id, String version) {
+        delete(a, AdminCatalogRepository.Deletable.EXTRA_SERVICE, id, version, () -> catalog.extraService(id), "Ek hizmet");
+    }
+
     // ---------------------------------------------------------------- ortak
 
     /**

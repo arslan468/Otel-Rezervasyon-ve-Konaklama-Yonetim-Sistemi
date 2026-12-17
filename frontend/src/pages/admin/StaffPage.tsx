@@ -4,6 +4,8 @@
 // NE YAPAR?
 //   - GET /admin/staff?hotelId=&jobTitle= ile personel listesi (otel ve görev filtresi).
 //   - Ekle/düzenle (POST/PUT /admin/staff, version ile iyimser kilit).
+//   - Sil (DELETE /admin/staff/{id}?version=, iki adımlı onay: components/DeleteButton). Yalnız
+//     hiçbir işe karışmamış personel silinir; hesabı veya işlemi varsa 409 IN_USE -> pasifleştirin.
 //   - Hesabı olmayan resepsiyon/müdür personeline giriş hesabı açma
 //     (POST /admin/staff/{id}/account: e-posta + ilk parola).
 // İŞ KURALLARI (StaffService, backend'de):
@@ -17,12 +19,13 @@
 // parolayı yalnız BCrypt özeti olarak saklar, düz metni hiçbir yerde göstermez.
 // =============================================================================
 import { useState, type FormEvent } from 'react'
-import { createStaff, createStaffAccount, fetchStaff, updateStaff, type JobTitle, type Staff } from '../../api/admin'
+import { createStaff, createStaffAccount, deleteStaff, fetchStaff, updateStaff, type JobTitle, type Staff } from '../../api/admin'
 import { ApiError } from '../../api/client'
 import { formatDate, todayInIstanbul } from '../../api/format'
 import { fetchHotels } from '../../api/hotels'
 import { useApi } from '../../api/useApi'
 import { Button } from '../../components/Button'
+import { DeleteButton } from '../../components/DeleteButton'
 import { EmptyState } from '../../components/EmptyState'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { FormField } from '../../components/FormField'
@@ -39,6 +42,8 @@ export function StaffPage() {
   const staff = useApi((signal) => fetchStaff(hotelFilter ? Number(hotelFilter) : undefined, jobFilter || undefined, signal),
     [hotelFilter, jobFilter])
   const [accountFor, setAccountFor] = useState<Staff | null>(null)
+  // Silme hatası (409 IN_USE, 400 kendi kaydı vb.); tablonun üstünde gösterilir.
+  const [deleteError, setDeleteError] = useState<ApiError | null>(null)
 
   const editor = useRecordEditor<Staff>((s) => ({
     hotelId: s?.hotelId ? String(s.hotelId) : '', firstName: s?.firstName ?? '', lastName: s?.lastName ?? '',
@@ -88,6 +93,7 @@ export function StaffPage() {
 
       {accountFor && <AccountForm staff={accountFor} onClose={() => setAccountFor(null)} onCreated={() => { setAccountFor(null); staff.reload() }} />}
 
+      {deleteError && <ErrorNotice error={deleteError} />}
       {staff.state.status === 'loading' && <LoadingState label="Personel yükleniyor…" />}
       {staff.state.status === 'error' && <ErrorNotice error={staff.state.error} onRetry={staff.reload} />}
       {staff.state.status === 'success' && (staff.state.data.length === 0 ? <EmptyState title="Filtreye uyan personel yok" /> : (
@@ -108,6 +114,8 @@ export function StaffPage() {
                     {!s.userId && s.isActive && s.jobTitle !== 'HOUSEKEEPING' && (
                       <Button variant="ghost" onClick={() => setAccountFor(s)}>Hesap aç</Button>
                     )}
+                    <DeleteButton label={`${s.firstName} ${s.lastName}`} onDelete={() => deleteStaff(s.id, s.version)}
+                      onError={setDeleteError} onDeleted={() => { setDeleteError(null); staff.reload() }} />
                   </td>
                 </tr>
               ))}

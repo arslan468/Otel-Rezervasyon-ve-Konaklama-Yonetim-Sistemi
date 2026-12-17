@@ -3,12 +3,14 @@ package com.anadoluhotels.controller;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -37,10 +39,14 @@ import jakarta.validation.Valid;
  *   POST /admin/rooms/{id}/maintenance         : {maintenance:true|false, version}
  *   GET  /admin/room-types/{id}/season-prices  POST /admin/season-prices (201) PUT /admin/season-prices/{id}
  *   GET  /admin/hotels/{id}/extra-services     POST /admin/extra-services (201) PUT /admin/extra-services/{id}
+ *   DELETE /admin/room-types/{id}, /admin/rooms/{id}, /admin/season-prices/{id},
+ *          /admin/extra-services/{id}  ?version=...  -> 204 (kullanılıyorsa 409 IN_USE)
  *
  * Herkese açık katalogdan (CatalogController) farkı: pasif kayıtlar da listelenir ve her satırda
  * version vardır (düzenleme formu bunu PUT'ta geri gönderir).
- * NEDEN DELETE yok? Geçmiş rezervasyonlar bu kayıtlara bağlı; isActive=false ile satıştan kaldırılır.
+ * SİLME KURALI: Hiç kullanılmamış kayıt gerçekten silinir (yanlış girilen kaydı temizlemek için).
+ * Geçmiş rezervasyon/konaklamada kullanılmış kayıt FK yüzünden silinemez (409 IN_USE); onun
+ * yerine isActive=false ile satıştan kaldırılır. Otel için DELETE yok: tüm kataloğun kökü.
  * BAĞLANTILAR: AdminCatalogService, SecurityConfig, AdminCatalogControllerTest.
  */
 @RestController
@@ -143,5 +149,36 @@ public class AdminCatalogController {
     @PutMapping("/extra-services/{id}")
     public ExtraServiceResponse updateExtraService(@PathVariable int id, @Valid @RequestBody ExtraServiceRequest r) {
         return catalog.updateExtraService(currentUser.require(), id, r);
+    }
+
+    // ---------------------------------------------------------------- DELETE (18. gün)
+    // Ödev "oda, oda tipi, sezon fiyatı, ek hizmet ... silebilecek" ve REST "GET/POST/PUT/DELETE" ister.
+    // Silme yalnızca hiç kullanılmamış kayıtta olur (FK'ler karar verir); kullanılmışsa 409 IN_USE
+    // ve kullanıcıya pasifleştirmesi söylenir (AdminCatalogRepository.delete).
+    // version: GET'te okunan row_version; DELETE'in gövdesi olmadığı için sorgu parametresidir.
+    // 204 No Content: silindi, döndürülecek kayıt kalmadı.
+
+    @DeleteMapping("/room-types/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteRoomType(@PathVariable int id, @RequestParam String version) {
+        catalog.deleteRoomType(currentUser.require(), id, version);
+    }
+
+    @DeleteMapping("/rooms/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteRoom(@PathVariable int id, @RequestParam String version) {
+        catalog.deleteRoom(currentUser.require(), id, version);
+    }
+
+    @DeleteMapping("/season-prices/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteSeasonPrice(@PathVariable int id, @RequestParam String version) {
+        catalog.deleteSeasonPrice(currentUser.require(), id, version);
+    }
+
+    @DeleteMapping("/extra-services/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteExtraService(@PathVariable int id, @RequestParam String version) {
+        catalog.deleteExtraService(currentUser.require(), id, version);
     }
 }

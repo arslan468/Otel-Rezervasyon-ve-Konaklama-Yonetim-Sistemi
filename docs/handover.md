@@ -322,3 +322,17 @@ Her gün iki commit'ten sonra güncellenir. "Nasıl anlatırım" kısmı sunum h
 - Konaklama toplamı nerede hesaplanıyor? `fn_stay_bill` (oda geceleri + aktif hizmetler + ek ücretler - ödenen). `usp_calculate_stay_total` yetkiyi kontrol edip bunu döndürür, check-out da aynı fonksiyonla karar verir.
 
 **Sıradaki ilk komut (Gün 18):** son düzeltmeler, teslim kontrol listesi, video ve canlı site linki README'ye, `v1.0` etiketi.
+
+## Gün 18 — 17 Aralık 2026 (teslim kontrolü)
+
+**Alp:** Ödev PDF'i madde madde `docs/teslim-kontrol-listesi.md`'de işaretlendi. İki eksik bulunup kapatıldı:
+1. **DELETE yoktu.** PDF REST için GET/POST/PUT/DELETE ve yönetici için "silebilecek" diyor. Oda tipi, oda, sezon fiyatı, ek hizmet ve personel için `DELETE ...?version=` eklendi (`AdminCatalogRepository.delete`, `StaffService.delete`). Yönetici ekranlarında iki adımlı "Sil" düğmesi (`components/DeleteButton.tsx`). Postman'a 05 klasörü.
+2. **Entity katmanı yoktu.** `backend/.../entity/` altında 14 JPA entity (13 ödev tablosu + otel), `@Immutable`, açılışta `ddl-auto: validate`. `EntityMappingTest` eşlemeyi veritabanısız denetler.
+
+**Nasıl anlatırım:**
+- Silince geçmiş bozulmaz mı? Bozulmaz, çünkü karar veritabanında. Kullanılmış oda tipinin odası, odanın rezervasyonu, sezonun satılmış gecesi (`reservation_nights.season_price_id`), hizmetin konaklama satırı, personelin hesabı veya check-in kaydı varsa FK (`NO ACTION`) DELETE'i 547 hatasıyla reddeder. API bunu 409 IN_USE'a çevirir. Yalnız hiç kullanılmamış (yanlış girilmiş) kayıt silinir.
+- Neden otel silinmiyor? Tüm kataloğun kökü; tek bir yanlış tık her şeyi kilitlerdi. Pasifleştirme yeterli.
+- Silmede neden version? Düzenlemedeki iyimser kilidin aynısı: ekranda eski hâlini gördüğün kaydı silemezsin, arada değiştiyse 409 VERSION_CONFLICT.
+- Entity'ler neden salt okunur? Yazma ORM'den yapılsaydı procedure'deki kurallar (çakışma, tutar kontrolü, yetki) atlanabilirdi. Ödev de "yalnız ORM ile tablo okumak yeterli değil" diyor. Entity'ler tablo modelini ve ilişkileri gösterir, şemayla uyumu her açılışta denetlenir.
+- `ddl-auto: validate` ne yapar? Tablo oluşturmaz; her entity'nin tablosu, sütunu ve sütun türü veritabanında var mı diye bakar, yoksa uygulama başlamaz. CI'da `api` işi backend'i gerçek SQL Server'a karşı açtığı için her PR'da kanıtlanır.
+
