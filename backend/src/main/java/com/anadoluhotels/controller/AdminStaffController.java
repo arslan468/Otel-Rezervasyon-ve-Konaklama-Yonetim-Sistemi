@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -33,6 +34,7 @@ import jakarta.validation.Valid;
  *   GET  /admin/staff?hotelId=&jobTitle=       : personel listesi (bağlı hesap e-postasıyla)
  *   POST /admin/staff                          : 201 yeni personel
  *   PUT  /admin/staff/{id}                     : güncelle / pasifleştir (version zorunlu)
+ *   DELETE /admin/staff/{id}?version=          : 204; hesabı/işlemi olan personel 409 IN_USE
  *   POST /admin/staff/{id}/account             : 201 giriş hesabı aç {email, password}
  *   GET  /admin/audit-logs?tableName=&recordId=&actorUserId=&fromDate=&toDate=&page=&size=
  *                                              : işlem geçmişi, en yeni önce, sayfalı
@@ -70,6 +72,13 @@ public class AdminStaffController {
     @PutMapping("/staff/{id}")
     public StaffResponse update(@PathVariable int id, @Valid @RequestBody StaffRequest request) {
         return staff.update(currentUser.require(), id, request);
+    }
+
+    // Ödevin "personel verilerini ... silebilecek" maddesi. version sorguda gelir (DELETE gövdesiz).
+    @DeleteMapping("/staff/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable int id, @RequestParam String version) {
+        staff.delete(currentUser.require(), id, version);
     }
 
     @PostMapping("/staff/{id}/account")

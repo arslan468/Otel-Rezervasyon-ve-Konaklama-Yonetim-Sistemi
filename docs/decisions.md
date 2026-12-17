@@ -61,7 +61,7 @@
 | 2026-12-13 | Temizlik işi durum geçişleri procedure değil `row_version` koşullu UPDATE; kurallar CHECK + V008 trigger'ında. 0 satırda sebep tekrar okunarak ayrılır (VERSION_CONFLICT / INVALID_STATUS). | Kural zaten veritabanında; iyimser kilitleme. | API, DB |
 | 2026-12-13 | Konaklayanlar `@Transactional` + UPDLOCK ile Java'da; belgeyle bulunan misafir kaydı değiştirilmez, yoksa eklenir. Önce bütün liste doğrulanır, sonra yazılır. | Tek tablo, basit kural; başkasının misafir kaydı formdan düzenlenemesin. | API |
 | 2026-12-13 | Katalog ve personel güncellemeleri `row_version` koşullu UPDATE (iyimser kilitleme); 0 satırda kayıt varsa 409 VERSION_CONFLICT, yoksa 404. | Sözleşme 9.3 "PUT'ta version zorunlu". | API |
-| 2026-12-13 | Katalog ve personelde silme yok, pasifleştirme var. | FK'ler ve geçmiş raporlar. | API, DB |
+| 2026-12-13 | Katalog ve personelde silme yok, pasifleştirme var. (17 Aralık'ta değişti, aşağıya bakın.) | FK'ler ve geçmiş raporlar. | API, DB |
 | 2026-12-13 | Oda durumunu yönetici yalnızca AVAILABLE ↔ MAINTENANCE değiştirir; diğer geçişler trigger'larda. | Tek sahip kuralı (11 Aralık kararı). | API |
 | 2026-12-13 | Süresi dolan rezervasyonlar `ReservationExpiryJob` ile dakikada bir kapatılır; SESSION_CONTEXT kaynağı `JOB`, actor NULL. `app.jobs.enabled` (JOBS_ENABLED) ile kapatılabilir. | Audit'te sistem işi ayırt edilsin; birden çok backend kopyasında tek çalışsın. | API, DB |
 | 2026-12-13 | Personel hesabında rol görevden türetilir: RECEPTION → RECEPTION, MANAGER → ADMIN; HOUSEKEEPING hesap açamaz. Yönetici kendi kaydını pasifleştiremez. | Yetki yükseltme ve kilitlenme önlemi. | API |
@@ -92,3 +92,5 @@
 | 2026-12-16 | Teslim için tek dosyalık SQL betiği `migrate.py bundle` ile üretilir, depoda tutulur; CI güncelliğini ve boş veritabanına kurulduğunu denetler. | Ödev "örnek veri içeren SQL betiği" istiyor; migration'lardan sapmasın. | DB, teslim |
 | 2026-12-16 | `otel_app` kullanıcısı `migrate.py app-user` ile kurulur; CI'da backend bu kullanıcıyla koşar. | Elle SQL adımı kalmasın; en az yetkinin yettiği her PR'da kanıtlansın. | DB, güvenlik |
 | 2026-12-16 | Yedek `migrate.py backup` (COMPRESSION, CHECKSUM), sunucunun varsayılan yedek klasörüne. | Sunum öncesi tek komutla yedek; bozuk yedek fark edilsin. | İşletim |
+| 2026-12-17 | Oda tipi, oda, sezon fiyatı, ek hizmet ve personel için gerçek `DELETE` (`?version=` ile). Kullanılmış kaydı FK engeller: SQL 547 -> 409 IN_USE, ekran pasifleştirmeyi önerir. Otel silinmez. | Ödev "yönetici silebilecek" ve REST'te DELETE istiyor; geçmişin korunmasını Java değil veritabanı kısıtları garanti eder. | API, frontend |
+| 2026-12-17 | `entity/` paketi: 13 ödev tablosu + otel için JPA entity'leri, `@Immutable`, `ddl-auto: validate`. Yazmalar yine procedure'lerden. | Ödevin "Entity, Repository, Service, Controller" maddesi; Java modeli şemadan kopamasın (CI `api` işinde gerçek SQL Server'a karşı doğrulanır). | API |

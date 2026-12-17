@@ -10,6 +10,18 @@ stored procedure, view, transaction) uygulanır; uygulama kodu bunları yalnızc
 
 ![ER diyagramı](docs/images/er-diagram.png)
 
+## Video ve canlı site
+
+| | Bağlantı | Not |
+| --- | --- | --- |
+| Tanıtım videosu (YouTube) | _eklenecek_ | Senaryo: [docs/video-senaryosu.md](docs/video-senaryosu.md). Çakışan rezervasyon, check-out ROLLBACK ve trigger'lar gösterilir |
+| Canlı site | _eklenecek_ | Kurulum: [docs/deploy.md](docs/deploy.md). Frontend Cloudflare Pages, API Cloudflare Tunnel |
+| Canlı API belgeleri (Swagger) | _eklenecek_ | Canlı API adresi + `/swagger-ui.html` |
+| Sürüm | `v1.0` (teslim sürümü) | Değişiklik özeti: [docs/surum-notlari.md](docs/surum-notlari.md) |
+
+<!-- Linkler gerçek adresler belli olunca buraya yazılır; tahmini veya örnek adres yazılmaz.
+     Demo hesapların parolası README'ye yazılmaz: sunumda/teslim notunda ayrıca verilir. -->
+
 ## Teknolojiler
 
 | Katman | Teknoloji |
@@ -36,11 +48,12 @@ stored procedure, view, transaction) uygulanır; uygulama kodu bunları yalnızc
 | Check-out transaction + ROLLBACK | `usp_check_out` (XACT_ABORT + TRY/CATCH) | `tests/10` önce/sonra kanıtı, Postman 04 |
 | İndeks + indeksli/indekssiz fark | `V010` (14 indeks) | [docs/index-benchmark.md](docs/index-benchmark.md): 521 -> 3 sayfa okuma |
 | Örnek veri (≥20 oda, ≥50 misafir, ≥200 rezervasyon) | 80 oda, 200 misafir, 800 rezervasyon | `tests/08` |
-| REST API, katmanlı mimari | `controller` -> `service` -> `repository` -> procedure | Swagger: `/swagger-ui.html` |
+| REST API (GET/POST/PUT/DELETE), katmanlı mimari | `controller` -> `service` -> `repository` -> procedure; tablolar `entity/` (JPA, açılışta şema doğrulaması) | Swagger: `/swagger-ui.html`, `EntityMappingTest` |
 | JWT + 3 rol | GUEST, RECEPTION, ADMIN | `SecurityRulesTest`, Postman 02 |
 | Procedure/view'ların API'den çağrılması | 13 procedure'ün hepsi `ProcedureExecutor` ile (biri dakikalık işten), 3 view repository sorgularından | backend testleri, Postman |
-| Misafir, resepsiyon, yönetici ekranları | `frontend/src/pages/{public,guest,reception,admin}` | |
-| Postman/Swagger koleksiyonu | [postman/](postman/) (32 istek) | CI `api` işi |
+| Misafir, resepsiyon, yönetici ekranları | `frontend/src/pages/{public,guest,reception,admin}`; yönetici ekle/düzenle/sil | |
+| Yönetici silme | `DELETE` oda tipi, oda, sezon, hizmet, personel; kullanılmışsa 409 IN_USE | Postman 05 |
+| Postman/Swagger koleksiyonu | [postman/](postman/) (41 istek) | CI `api` işi |
 | Rapor, video | [docs/final-rapor.md](docs/final-rapor.md), [docs/video-senaryosu.md](docs/video-senaryosu.md) | |
 | **Ek puan:** e-posta bildirimi | Outbox + `EmailOutboxJob` | `tests/13`, `EmailOutboxJobTest` |
 | **Ek puan:** çoklu otel | 4 otel; resepsiyonist yalnız kendi otelini görür | `fn_actor_can_act` |
@@ -81,6 +94,8 @@ cd frontend && npm ci && npm run dev       # http://localhost:5173
 | --- | --- |
 | [docs/setup.md](docs/setup.md) | Yeni bilgisayarda geliştirme kurulumu |
 | [docs/deploy.md](docs/deploy.md) | Canlı ortam: Mac + Docker + Cloudflare, yedek, canlı kontrol listesi |
+| [docs/surum-notlari.md](docs/surum-notlari.md) | v1.0 sürüm notları: neler var, nasıl kurulur, bilinen sınırlar |
+| [docs/teslim-kontrol-listesi.md](docs/teslim-kontrol-listesi.md) | Ödev PDF'inin her maddesi: nerede, nasıl kanıtlandı |
 | [docs/final-rapor.md](docs/final-rapor.md) | Proje raporu |
 | [docs/test-report.md](docs/test-report.md) | Test katmanları ve iş kuralı-kanıt matrisi |
 | [docs/index-benchmark.md](docs/index-benchmark.md) | İndeks performans karşılaştırması |

@@ -90,4 +90,25 @@ class AdminCatalogServiceTest {
         assertThatThrownBy(() -> service.createSeasonPrice(admin, bad)).extracting("code").isEqualTo("INVALID_DATE_RANGE");
         verify(repo, never()).insertSeasonPrice(anyInt(), any());
     }
+
+    // 18. gün: silmede 0 satır -> kayıt varsa 409 VERSION_CONFLICT, yoksa 404; version zorunlu.
+    @Test
+    void deleteZeroRowsIsConflictOrNotFound() {
+        org.mockito.Mockito.when(repo.delete(9, AdminCatalogRepository.Deletable.EXTRA_SERVICE, 4, "07D0")).thenReturn(0);
+        org.mockito.Mockito.when(repo.extraService(4)).thenReturn(java.util.Optional.of(
+                new com.anadoluhotels.dto.AdminCatalogDtos.ExtraServiceResponse(4, 1, "SPA", "Spa", "500.00", true, "07D1")));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.deleteExtraService(admin, 4, "07D0"))
+                .extracting("status").isEqualTo(org.springframework.http.HttpStatus.CONFLICT);
+
+        org.mockito.Mockito.when(repo.delete(9, AdminCatalogRepository.Deletable.ROOM, 5, "07D0")).thenReturn(0);
+        org.mockito.Mockito.when(repo.room(5)).thenReturn(java.util.Optional.empty());
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.deleteRoom(admin, 5, "07D0"))
+                .extracting("status").isEqualTo(org.springframework.http.HttpStatus.NOT_FOUND);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.deleteRoom(admin, 5, " "))
+                .extracting("status").isEqualTo(org.springframework.http.HttpStatus.BAD_REQUEST);
+
+        org.mockito.Mockito.when(repo.delete(9, AdminCatalogRepository.Deletable.SEASON_PRICE, 6, "07D0")).thenReturn(1);
+        service.deleteSeasonPrice(admin, 6, "07D0");   // 1 satır: hata yok
+    }
 }

@@ -12,6 +12,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import com.anadoluhotels.common.DomainEnums.RoomStatus;
+import com.anadoluhotels.common.DomainException;
 import com.anadoluhotels.dto.AdminCatalogDtos.ExtraServiceRequest;
 import com.anadoluhotels.dto.AdminCatalogDtos.ExtraServiceResponse;
 import com.anadoluhotels.dto.AdminCatalogDtos.HotelRequest;
@@ -28,7 +29,7 @@ import com.anadoluhotels.dto.CatalogDtos;
  * Yönetici katalog tablolarının (otel, oda tipi, oda, sezon fiyatı, ek hizmet) okunması ve yazılması.
  *
  * YAZMA KALIBI (hepsi ProcedureExecutor.run içinde: SESSION_CONTEXT + hata çevirisi):
- *   - INSERT ... OUTPUT INSERTED.id VALUES (...)  -> yeni id tek sorguda döner.
+ *   - INSERT ... OUTPUT INSERTED.id INTO @ids + SELECT -> yeni id tek gidişte döner (bkz. insert()).
  *   - UPDATE ... WHERE id = ? AND row_version = ?  -> iyimser kilitleme; etkilenen satır 0 ise
  *     kayıt ya yok ya da başkası değiştirmiş; servis hangisi olduğunu ayırır (404 / 409).
  * Veritabanının ek kuralları burada tekrar yazılmaz, hataları SqlErrorTranslator çevirir:
@@ -229,15 +230,78 @@ public class AdminCatalogRepository {
 
     // ================================================================= ortak yardımcılar
 
-    /** INSERT ... OUTPUT INSERTED.id: değerler sırayla bağlanır, yeni id döner. */
+    /**
+     * INSERT ... OUTPUT INSERTED.id: değerler sırayla bağlanır, yeni id döner.
+     *
+     * NEDEN "OUTPUT ... INTO @ids"? SQL Server, tablosunda etkin trigger olan bir INSERT'te
+     * INTO'suz OUTPUT'a izin vermez (hata 334). rooms (tr_rooms_validate) ve season_prices
+     * (tr_season_prices_validate) tablolarında trigger var; önceki hâliyle yeni oda ve yeni sezon
+     * fiyatı eklemek 500 veriyordu (Gün 18'de Postman 05 yakaladı). Çözüm: id'yi önce bir tablo
+     * değişkenine yaz, sonra oradan SELECT et. SET NOCOUNT ON, INSERT'in "1 satır etkilendi"
+     * sayısını gizler; böylece executeQuery doğrudan son SELECT'in sonucunu okur.
+     * Tüm katalog tabloları için aynı kalıp kullanılır; ileride bir tabloya trigger eklenirse bozulmaz.
+     */
     private int insert(int actor, String sql, Object... values) {
+        String batch = "SET NOCOUNT ON; DECLARE @ids TABLE (id int); "
+                + sql.replace("OUTPUT INSERTED.id", "OUTPUT INSERTED.id INTO @ids")
+                + "; SELECT id FROM @ids;";
         return procedures.run(actor, con -> {
-            try (PreparedStatement ps = con.prepareStatement(sql)) {
+            try (PreparedStatement ps = con.prepareStatement(batch)) {
                 bind(ps, values);
                 try (ResultSet rs = ps.executeQuery()) {
                     rs.next();
                     return rs.getInt(1);
                 }
+            }
+        });
+    }
+
+    // ================================================================= silme (DELETE)
+
+    /**
+     * Fiziksel olarak silinebilen katalog kayıtları. Tablo adı kullanıcıdan gelmez, bu sabit
+     * listeden seçilir; bu yüzden SQL'e metin olarak eklenmesi güvenlidir (injection yok).
+     * Otel listede YOK: bütün kataloğun kökü, yalnızca pasifleştirilir. STAFF (personel) burada
+     * ama StaffService üzerinden kullanılır: giriş hesabı (users.staff_id), check-in yapan personel
+     * (stays) veya temizlik işi (cleaning_tasks) varsa FK yine 409 IN_USE ile engeller.
+     */
+    public enum Deletable {
+        ROOM_TYPE("dbo.room_types"), ROOM("dbo.rooms"), SEASON_PRICE("dbo.season_prices"),
+        EXTRA_SERVICE("dbo.extra_services"), STAFF("dbo.staff");
+
+        final String table;
+
+        Deletable(String table) {
+            this.table = table;
+        }
+    }
+
+    /**
+     * Kaydı siler (ödevin "yönetici silebilecek" ve REST DELETE maddesi, 18. gün).
+     *
+     * NASIL GÜVENLİ? Silme yalnızca kayıt hiçbir yerde kullanılmıyorsa olur ve bunu Java değil
+     * veritabanının yabancı anahtarları (FK) belirler: oda tipinin odası, odanın rezervasyonu,
+     * sezon fiyatının gecesi (reservation_nights), hizmetin konaklama satırı varsa SQL Server
+     * DELETE'i 547 hatasıyla reddeder. Bu hata burada 409 IN_USE'a çevrilir ve kullanıcıya
+     * "pasifleştirin" denir. Böylece geçmiş rezervasyon ve raporlar asla bozulmaz.
+     * Yanlışlıkla yeni oluşturulmuş, hiç kullanılmamış kayıtlar ise gerçekten silinebilir.
+     * row_version koşulu: başkası arada değiştirdiyse 0 satır döner, servis 409 VERSION_CONFLICT verir.
+     * @return silinen satır sayısı (0 veya 1)
+     */
+    public int delete(int actor, Deletable what, int id, String versionHex) {
+        byte[] rowVersion = CleaningRepository.parseVersion(versionHex == null ? "" : versionHex);
+        return procedures.run(actor, con -> {
+            try (PreparedStatement ps = con.prepareStatement(
+                    "DELETE FROM " + what.table + " WHERE id = ? AND row_version = ?")) {
+                ps.setInt(1, id);
+                ps.setBytes(2, rowVersion);
+                return ps.executeUpdate();
+            } catch (SQLException ex) {
+                if (ex.getErrorCode() == 547) {   // 547: FK (veya CHECK) kısıtı ihlali
+                    throw DomainException.conflict("IN_USE",
+                            "Bu kayıt geçmiş veya açık işlemlerde kullanıldığı için silinemez; pasifleştirebilirsiniz.");
+                }
+                throw ex;
             }
         });
     }

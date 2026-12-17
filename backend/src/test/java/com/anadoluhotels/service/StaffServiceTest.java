@@ -20,6 +20,7 @@ import com.anadoluhotels.common.DomainEnums.Role;
 import com.anadoluhotels.dto.StaffDtos.CreateStaffAccountRequest;
 import com.anadoluhotels.dto.StaffDtos.StaffRequest;
 import com.anadoluhotels.dto.StaffDtos.StaffResponse;
+import com.anadoluhotels.repository.AdminCatalogRepository;
 import com.anadoluhotels.repository.StaffRepository;
 import com.anadoluhotels.repository.UserAccountRepository;
 import com.anadoluhotels.security.UserAccount;
@@ -39,7 +40,8 @@ class StaffServiceTest {
     private final StaffRepository repo = mock(StaffRepository.class);
     private final UserAccountRepository users = mock(UserAccountRepository.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
-    private final StaffService service = new StaffService(repo, users, encoder);
+    private final AdminCatalogRepository catalog = mock(AdminCatalogRepository.class);
+    private final StaffService service = new StaffService(repo, users, encoder, catalog);
     private final UserAccount admin = new UserAccount(9, "y@test.local", "h", Role.ADMIN, true, null, 1, null, "Yönetici");
 
     private StaffResponse staff(JobTitle job, Integer userId, boolean active) {
@@ -85,5 +87,22 @@ class StaffServiceTest {
                 false, "00000000000007D1");
         assertThatThrownBy(() -> service.update(admin, 1, selfOff)).extracting("code").isEqualTo("VALIDATION_ERROR");
         verify(repo, never()).update(anyInt(), anyInt(), any());
+    }
+
+    // Silme: kendi kaydı 400; 0 satır + kayıt var -> 409 VERSION_CONFLICT; 0 satır + kayıt yok -> 404.
+    @Test
+    void deleteRules() {
+        UserAccount self = new UserAccount(9, "y@test.local", "h", Role.ADMIN, true, null, 20, 1, "Yönetici");
+        assertThatThrownBy(() -> service.delete(self, 20, "00000000000007D1")).extracting("code").isEqualTo("VALIDATION_ERROR");
+        assertThatThrownBy(() -> service.delete(admin, 20, " ")).extracting("code").isEqualTo("VALIDATION_ERROR");
+
+        when(catalog.delete(9, AdminCatalogRepository.Deletable.STAFF, 20, "00000000000007D1")).thenReturn(0);
+        when(repo.find(20)).thenReturn(Optional.of(staff(JobTitle.RECEPTION, null, true)));
+        assertThatThrownBy(() -> service.delete(admin, 20, "00000000000007D1")).extracting("code").isEqualTo("VERSION_CONFLICT");
+        when(repo.find(20)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.delete(admin, 20, "00000000000007D1")).extracting("code").isEqualTo("NOT_FOUND");
+
+        when(catalog.delete(9, AdminCatalogRepository.Deletable.STAFF, 20, "00000000000007D1")).thenReturn(1);
+        service.delete(admin, 20, "00000000000007D1");   // hata yok = silindi
     }
 }

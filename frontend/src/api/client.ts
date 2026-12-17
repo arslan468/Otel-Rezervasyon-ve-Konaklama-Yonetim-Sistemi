@@ -160,6 +160,11 @@ export const api = {
     apiRequest<T>(path, { query, signal }),
   post: <T>(path: string, body?: unknown) => apiRequest<T>(path, { method: 'POST', body }),
   put: <T>(path: string, body?: unknown) => apiRequest<T>(path, { method: 'PUT', body }),
+  // DELETE: gövde göndermez; iyimser kilit için okunan version sorgu parametresiyle gider
+  // (?version=...). Backend 204 No Content döner, apiRequest bu durumda undefined verir.
+  // Kullanan yer: api/admin.ts silme fonksiyonları -> AdminCatalogController @DeleteMapping.
+  // "delete" JS'te ayrılmış kelime olduğu için nesne anahtarı "del" seçildi.
+  del: <T = void>(path: string, query?: Record<string, QueryValue>) => apiRequest<T>(path, { method: 'DELETE', query }),
 }
 
 // Bir hatanın kullanıcıya gösterilecek metni. ApiError değilse genel mesaj.

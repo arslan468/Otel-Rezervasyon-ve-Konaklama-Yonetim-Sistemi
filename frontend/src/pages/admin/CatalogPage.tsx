@@ -6,8 +6,12 @@
 //   Oda tipleri   : liste + ekle/düzenle; her tipin sezon fiyatları (SeasonPrices)
 //   Odalar        : liste + ekle/düzenle + bakım aç/kapa
 //   Ek hizmetler  : liste + ekle/düzenle
-// Hepsinde silme yok, "Aktif" kutusu ile satıştan kaldırma var. Güncellemede okunan
-// version gönderilir; arada başkası kaydettiyse 409 ve RecordForm uyarısı.
+// Satıştan kaldırmanın olağan yolu "Aktif" kutusudur (pasifleştirme). Ayrıca oda tipi,
+// sezon, oda ve ek hizmet satırlarında "Sil" düğmesi var (DeleteButton, iki adımlı onay):
+// kayıt hiç kullanılmadıysa gerçekten silinir (DELETE -> 204); rezervasyon/konaklamada
+// kullanıldıysa veritabanı FK'si engeller, backend 409 IN_USE döner ve mesaj bölümün
+// üstünde görünür. Otel için "Sil" yok: otel tüm kataloğun kökü, yalnız pasifleştirilir.
+// Güncellemede ve silmede okunan version gönderilir; arada başkası kaydettiyse 409.
 // Benzersizlik (otel kodu, oda numarası, hizmet kodu) veritabanı UNIQUE kısıtlarıyla
 // korunur; ihlalde 409 DUPLICATE mesajı formda görünür.
 // BAĞLANTILAR: api/admin.ts, components/RecordForm, useRecordEditor.
@@ -15,7 +19,8 @@
 import { useState } from 'react'
 import { formatDate, formatMoney, todayInIstanbul } from '../../api/format'
 import {
-  createExtraService, createHotel, createRoom, createRoomType, createSeasonPrice, fetchAdminExtraServices, fetchAdminHotels,
+  createExtraService, createHotel, createRoom, createRoomType, createSeasonPrice, deleteExtraService, deleteRoom,
+  deleteRoomType, deleteSeasonPrice, fetchAdminExtraServices, fetchAdminHotels,
   fetchAdminRooms, fetchAdminRoomTypes, fetchSeasonPrices, setRoomMaintenance, updateExtraService, updateHotel, updateRoom,
   updateRoomType, updateSeasonPrice, type AdminExtraService, type AdminHotel, type AdminRoom, type AdminRoomType,
   type SeasonPrice,
@@ -23,6 +28,7 @@ import {
 import { ApiError } from '../../api/client'
 import { useApi } from '../../api/useApi'
 import { Button } from '../../components/Button'
+import { DeleteButton } from '../../components/DeleteButton'
 import { EmptyState } from '../../components/EmptyState'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { LoadingState } from '../../components/LoadingState'
@@ -36,7 +42,7 @@ const SECTIONS: { value: Section; label: string }[] = [
   { value: 'rooms', label: 'Odalar' }, { value: 'services', label: 'Ek hizmetler' },
 ]
 
-// Aktif/pasif rozeti (silme yerine pasifleştirme).
+// Aktif/pasif rozeti (kullanılmış kayıtlar silinemez, pasifleştirilir).
 const ActiveBadge = ({ active }: { active: boolean }) =>
   <span className={`badge ${active ? 'badge--confirmed' : 'badge--cancelled'}`}>{active ? 'Aktif' : 'Pasif'}</span>
 
@@ -129,6 +135,8 @@ export function CatalogPage() {
 function RoomTypesSection({ hotelId }: { hotelId: number }) {
   const { state, reload } = useApi((signal) => fetchAdminRoomTypes(hotelId, signal), [hotelId])
   const [seasonFor, setSeasonFor] = useState<AdminRoomType | null>(null)
+  // Silme hatası (ör. 409 IN_USE: tipe bağlı oda varsa). Tablonun üstünde gösterilir.
+  const [deleteError, setDeleteError] = useState<ApiError | null>(null)
   const editor = useRecordEditor<AdminRoomType>((t) => ({
     code: t?.code ?? 'STANDARD', name: t?.name ?? '', capacity: String(t?.capacity ?? 2), description: t?.description ?? '',
     basePrice: t?.basePrice ?? '', isActive: t?.isActive ?? true,
@@ -162,6 +170,7 @@ function RoomTypesSection({ hotelId }: { hotelId: number }) {
             return rec ? updateRoomType(rec.id, { ...body, version: rec.version }) : createRoomType(body)
           })} />
       )}
+      {deleteError && <ErrorNotice error={deleteError} />}
       {state.data.length === 0 ? <EmptyState title="Bu otelde oda tipi yok" /> : (
         <div className="table-wrap">
           <table className="data-table">
@@ -175,6 +184,9 @@ function RoomTypesSection({ hotelId }: { hotelId: number }) {
                   <td className="actions">
                     <Button variant="ghost" onClick={() => editor.open(t)}>Düzenle</Button>
                     <Button variant="ghost" onClick={() => setSeasonFor(t)}>Sezon fiyatları</Button>
+                    {/* Silinen tipin sezon paneli açıksa kapatılır (artık var olmayan kaydı göstermesin). */}
+                    <DeleteButton label={t.name} onDelete={() => deleteRoomType(t.id, t.version)} onError={setDeleteError}
+                      onDeleted={() => { setDeleteError(null); if (seasonFor?.id === t.id) setSeasonFor(null); reload() }} />
                   </td>
                 </tr>
               ))}
@@ -195,6 +207,8 @@ function SeasonPrices({ roomType, onClose }: { roomType: AdminRoomType; onClose:
     name: p?.name ?? '', startDate: p?.startDate ?? todayInIstanbul(), endDate: p?.endDate ?? '',
     nightlyPrice: p?.nightlyPrice ?? '', isActive: p?.isActive ?? true,
   }), reload)
+  // Silme hatası: sezon bir rezervasyon gecesinde kullanıldıysa (reservation_nights FK) 409 IN_USE.
+  const [deleteError, setDeleteError] = useState<ApiError | null>(null)
   const fields: FieldDef[] = [
     { name: 'name', label: 'Sezon adı', maxLength: 80, hint: 'ör. Yılbaşı 2026' },
     { name: 'startDate', label: 'Başlangıç', type: 'date' },
@@ -221,6 +235,7 @@ function SeasonPrices({ roomType, onClose }: { roomType: AdminRoomType; onClose:
             return rec ? updateSeasonPrice(rec.id, { ...body, version: rec.version }) : createSeasonPrice(body)
           })} />
       )}
+      {deleteError && <ErrorNotice error={deleteError} />}
       {state.status === 'loading' && <LoadingState />}
       {state.status === 'error' && <ErrorNotice error={state.error} onRetry={reload} />}
       {state.status === 'success' && (state.data.length === 0
@@ -234,7 +249,11 @@ function SeasonPrices({ roomType, onClose }: { roomType: AdminRoomType; onClose:
                 <tr key={p.id}>
                   <td>{p.name}</td><td>{formatDate(p.startDate)} – {formatDate(p.endDate)} (hariç)</td>
                   <td className="num">{formatMoney(p.nightlyPrice)}</td><td><ActiveBadge active={p.isActive} /></td>
-                  <td><Button variant="ghost" onClick={() => editor.open(p)}>Düzenle</Button></td>
+                  <td className="actions">
+                    <Button variant="ghost" onClick={() => editor.open(p)}>Düzenle</Button>
+                    <DeleteButton label={p.name} onDelete={() => deleteSeasonPrice(p.id, p.version)} onError={setDeleteError}
+                      onDeleted={() => { setDeleteError(null); reload() }} />
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -318,6 +337,9 @@ function RoomsSection({ hotelId }: { hotelId: number }) {
                         {r.status === 'MAINTENANCE' ? 'Bakımı bitir' : 'Bakıma al'}
                       </Button>
                     )}
+                    {/* Silme hatası da bakım hatasıyla aynı actionError alanında gösterilir. */}
+                    <DeleteButton label={`Oda ${r.roomNumber}`} onDelete={() => deleteRoom(r.id, r.version)} onError={setActionError}
+                      onDeleted={() => { setActionError(null); rooms.reload() }} />
                   </td>
                 </tr>
               ))}
@@ -337,6 +359,8 @@ function ServicesSection({ hotelId }: { hotelId: number }) {
   const editor = useRecordEditor<AdminExtraService>((s) => ({
     code: s?.code ?? '', name: s?.name ?? '', unitPrice: s?.unitPrice ?? '', isActive: s?.isActive ?? true,
   }), reload)
+  // Silme hatası: hizmet bir konaklamaya eklendiyse (stay_services FK) 409 IN_USE.
+  const [deleteError, setDeleteError] = useState<ApiError | null>(null)
   const fields: FieldDef[] = [
     { name: 'code', label: 'Kod', maxLength: 30, hint: 'Büyük harf, rakam, _ (ör. SPA_60)', disabled: editor.editing?.record !== null },
     { name: 'name', label: 'Ad', maxLength: 80 }, { name: 'unitPrice', label: 'Birim fiyat (₺)', type: 'money' },
@@ -361,6 +385,7 @@ function ServicesSection({ hotelId }: { hotelId: number }) {
             return rec ? updateExtraService(rec.id, { ...body, version: rec.version }) : createExtraService(body)
           })} />
       )}
+      {deleteError && <ErrorNotice error={deleteError} />}
       {state.data.length === 0 ? <EmptyState title="Bu otelde ek hizmet yok" /> : (
         <div className="table-wrap">
           <table className="data-table">
@@ -371,7 +396,11 @@ function ServicesSection({ hotelId }: { hotelId: number }) {
                 <tr key={s.id}>
                   <td>{s.name}</td><td>{s.code}</td><td className="num">{formatMoney(s.unitPrice)}</td>
                   <td><ActiveBadge active={s.isActive} /></td>
-                  <td><Button variant="ghost" onClick={() => editor.open(s)}>Düzenle</Button></td>
+                  <td className="actions">
+                    <Button variant="ghost" onClick={() => editor.open(s)}>Düzenle</Button>
+                    <DeleteButton label={s.name} onDelete={() => deleteExtraService(s.id, s.version)} onError={setDeleteError}
+                      onDeleted={() => { setDeleteError(null); reload() }} />
+                  </td>
                 </tr>
               ))}
             </tbody>
