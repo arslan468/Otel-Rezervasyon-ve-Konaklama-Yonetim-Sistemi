@@ -35,8 +35,13 @@ BEGIN TRY
     ORDER BY r.id;
     IF @res IS NULL THROW 50000, N'test için kuyruksuz rezervasyon bulunamadı', 1;
 
-    INSERT INTO dbo.email_outbox (reservation_id, event_type, recipient_email)
-    VALUES (@res, 'RESERVATION_CONFIRMED', N'outbox@test.local');
+    -- next_attempt_at NEDEN varsayılana bırakılmıyor? Sütun datetime2(3), SYSUTCDATETIME() ise 7 haneli:
+    -- varsayılan değer en yakın milisaniyeye YUVARLANIR ve "şimdi"den 0,5 ms'ye kadar ileride kalabilir.
+    -- Satır hemen ardından sorgulanınca "zamanı gelmemiş" görünüp test arada bir haksız yere kalıyordu.
+    -- 1 saniye öncesi, senaryonun istediği "zamanı gelmiş" durumunu kesin kurar. (Backend'i etkilemez:
+    -- EmailOutboxJob aralıklarla çalışır, böyle bir satırı en geç bir sonraki turda alır.)
+    INSERT INTO dbo.email_outbox (reservation_id, event_type, recipient_email, next_attempt_at)
+    VALUES (@res, 'RESERVATION_CONFIRMED', N'outbox@test.local', DATEADD(second, -1, SYSUTCDATETIME()));
     SET @oid = SCOPE_IDENTITY();
 
     -- 1) Sahiplenme (backend claimDue ile aynı kalıp).
