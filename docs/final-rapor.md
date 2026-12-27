@@ -4,10 +4,9 @@
 | --- | --- |
 | **Ders** | Veritabanı Yönetim Sistemleri, 2026–2027 |
 | **Proje adı** | Anadolu Hotels |
-| **Ekip** | Mehmet Alp ARSLAN ([arslan468](https://github.com/arslan468)), Efe Burak TİRYAKİ ([EfeBurak-Tiryaki](https://github.com/EfeBurak-Tiryaki)) |
+| **Ekip** | Grup 17: Mehmet Alp ARSLAN ([arslan468](https://github.com/arslan468)), Efe Burak TİRYAKİ ([EfeBurak-Tiryaki](https://github.com/EfeBurak-Tiryaki)) |
 | **Depo** | https://github.com/arslan468/Otel-Rezervasyon-ve-Konaklama-Yonetim-Sistemi |
 | **Canlı site** | https://otel.mehmetalparslan.com.tr |
-| **Tanıtım videosu** | _eklenecek_ (senaryo: [video-senaryosu.md](video-senaryosu.md)) |
 | **Rapor tarihi** | 27 Aralık 2026, `main` dalının `ebabfe7` sürümü |
 
 > Bu rapordaki nesne sayıları, sorgu çıktıları ve ölçümler 27 Aralık 2026'da boş bir SQL Server 2022
@@ -30,9 +29,10 @@
 12. [Test](#12-test)
 13. [Kurulum ve çalıştırma](#13-kurulum-ve-çalıştırma)
 14. [Canlı ortam](#14-canlı-ortam)
-15. [Ekip çalışması](#15-ekip-çalışması)
+15. [Geliştirme süreci](#15-geliştirme-süreci)
 16. [Sonuç, sınırlar ve öneriler](#16-sonuç-sınırlar-ve-öneriler)
 17. [Ek A: Veri sözlüğü](#ek-a-veri-sözlüğü)
+18. [Ek B: Postman koleksiyonu](#ek-b-postman-koleksiyonu)
 
 ---
 
@@ -640,7 +640,7 @@ Görüntüler örnek veriyle yerel kurulumdan alındı. Görüntülerden önce P
 | Kullanılan kaydı silme | 409 IN_USE | Postman 05 |
 
 Her PR'da GitHub Actions bu katmanları, frontend derlemesini ve Docker imajını yeniden doğrular. Test
-matrisinin tamamı: [test-report.md](test-report.md), koleksiyon: [postman/](../postman/).
+matrisinin tamamı: [test-report.md](test-report.md), koleksiyonun bütün istekleri: [Ek B](#ek-b-postman-koleksiyonu).
 
 ## 13. Kurulum ve çalıştırma
 
@@ -700,20 +700,11 @@ Hepsinin parolası `.env` dosyasındaki `DEMO_PASSWORD` değeridir. Ayrıntılı
 
 Yayına alma adımları ve yedekleme: [deploy.md](deploy.md).
 
-## 15. Ekip çalışması
+## 15. Geliştirme süreci
 
-Asıl geliştirme 7 Aralık'ta başladı. Her iş konu adlı bir dalda yapıldı, pull request ile `main`'e alındı.
-17 Aralık itibarıyla 19 pull request birleşti. 7–17 Aralık arasında, birleştirme commit'leri hariç Mehmet Alp
-22, Efe Burak 20 commit attı.
-
-| Alan | Mehmet Alp ARSLAN | Efe Burak TİRYAKİ |
-| --- | --- | --- |
-| Veritabanı | İşlem tabloları, çakışma trigger'ı, boş oda arama, check-in, view ve raporlar, örnek veri | Katalog tabloları, ER, log ve doğrulama trigger'ları, ödeme ve iptal, check-out transaction'ı, indeksler |
-| Backend | JWT ve roller, rezervasyon, resepsiyon, katalog yönetimi, e-posta | Proje iskeleti, procedure çağırıcı, ödeme uçları, raporlar, personel, işlem geçmişi |
-| Frontend | Altyapı, misafir akışı, rapor grafikleri, tema | Genel sayfalar, resepsiyon ekranları, yönetim ekranları |
-| Test ve dağıtım | CI'da SQL Server, kurulum rehberi | Postman koleksiyonu, Docker, otomatik deploy |
-
-Kararlar ve gerekçeleri: [decisions.md](decisions.md).
+Geliştirme 7 Aralık 2026'da başladı. Her iş konu adlı bir dalda yapıldı ve otomatik kontroller geçtikten sonra
+pull request ile `main`'e alındı; 17 Aralık itibarıyla 19 pull request birleşti. Kararlar ve gerekçeleri:
+[decisions.md](decisions.md).
 
 ## 16. Sonuç, sınırlar ve öneriler
 
@@ -727,7 +718,6 @@ gerçek SQL Server üzerinde çalışır ve testlerle doğrulanır. Projeden ç�
 
 **Sınırlar**
 
-- Tanıtım videosu bu rapor yazıldığında henüz eklenmemişti.
 - Ödemeler demodur; gerçek tahsilat yapılmaz.
 - Bir rezervasyon tek oda içindir.
 - `otel_app` kullanıcısının tablolara doğrudan yazma yetkisi vardır. Trigger ve kısıtlar yine çalışır, ama yetki yalnız procedure'lerle sınırlandırılabilirdi.
@@ -777,3 +767,76 @@ anahtar, NULL boş bırakılabilir demektir; işaretsiz sütunlar zorunludur.
 | `cleaning_tasks` | `id` int (**PK**)<br>`room_id` int (FK → rooms)<br>`assigned_staff_id` int (FK → staff, NULL)<br>`created_by_staff_id` int (FK → staff)<br>`status` varchar(15)<br>`notes` nvarchar(300) (NULL)<br>`created_at` datetime2(3)<br>`started_at` datetime2(3) (NULL)<br>`completed_at` datetime2(3) (NULL)<br>`row_version` rowversion |
 | `audit_logs` | `id` int (**PK**)<br>`table_name` varchar(50)<br>`record_id` int<br>`action` varchar(10)<br>`old_values` nvarchar(max) (NULL)<br>`new_values` nvarchar(max) (NULL)<br>`actor_user_id` int (FK → users, NULL)<br>`source` varchar(20)<br>`occurred_at` datetime2(3) |
 | `email_outbox` | `id` int (**PK**)<br>`reservation_id` int (FK → reservations)<br>`event_type` varchar(30)<br>`recipient_email` nvarchar(254)<br>`status` varchar(15)<br>`attempts` tinyint<br>`next_attempt_at` datetime2(3)<br>`claimed_at` datetime2(3) (NULL)<br>`sent_at` datetime2(3) (NULL)<br>`last_error` nvarchar(500) (NULL)<br>`created_at` datetime2(3) |
+
+## Ek B: Postman koleksiyonu
+
+Koleksiyon 5 klasörde 41 istek içerir ve yukarıdan aşağı sırayla çalışır; sonraki istekler öncekilerin kaydettiği
+token ve kimlikleri kullanır. Hata beklenen isteklerde beklenen HTTP kodu istek adında yazar. Dosya:
+[`anadolu-hotels.postman_collection.json`](../postman/anadolu-hotels.postman_collection.json), çalıştırma:
+[postman/README.md](../postman/README.md). Aynı API'nin Swagger arayüzü `/swagger-ui.html` adresindedir.
+
+### 01 Sağlık ve giriş
+
+| No | İstek | Yöntem | Adres (`/api/v1` altında) |
+| --- | --- | --- | --- |
+| 1 | Health | GET | `/health` |
+| 2 | Misafir girişi | POST | `/auth/login` |
+| 3 | Resepsiyon (İstanbul) girişi | POST | `/auth/login` |
+| 4 | Yönetici girişi | POST | `/auth/login` |
+| 5 | Yeni misafir kaydı | POST | `/auth/register` |
+
+### 02 Yetki - 401, 403 ve JWT kurcalama
+
+| No | İstek | Yöntem | Adres (`/api/v1` altında) |
+| --- | --- | --- | --- |
+| 6 | Token yok → 401 | GET | `/me/reservations` |
+| 7 | Kurcalanmış JWT: imza değişti → 401 | GET | `/me/reservations` |
+| 8 | Kurcalanmış JWT: rol ADMIN yapıldı → 401 | GET | `/admin/reports/monthly` |
+| 9 | Kurcalanmış JWT: alg=none → 401 | GET | `/me/reservations` |
+| 10 | Misafir → yönetici raporu: 403 | GET | `/admin/reports/monthly` |
+| 11 | Misafir → resepsiyon oda panosu: 403 | GET | `/reception/rooms` |
+| 12 | Resepsiyon → personel listesi: 403 | GET | `/admin/staff` |
+| 13 | Kontrol: geçerli token → 200 | GET | `/auth/me` |
+
+### 03 Rezervasyon, ödeme ve 409 çakışma
+
+| No | İstek | Yöntem | Adres (`/api/v1` altında) |
+| --- | --- | --- | --- |
+| 14 | Oteller → İstanbul | GET | `/hotels` |
+| 15 | Oda tipleri → Suit | GET | `/hotels/{hotelId}/room-types` |
+| 16 | Müsaitlik araması | GET | `/availability` |
+| 17 | Rezervasyon (30 dk blokaj) | POST | `/reservations` |
+| 18 | Ödeme YANLIŞ tutar → 400 ve ROLLBACK | POST | `/reservations/{reservationId}/demo-payment` |
+| 19 | Kanıt: rezervasyon hâlâ PENDING, ödeme yok | GET | `/reservations/{reservationId}` |
+| 20 | Ödeme doğru tutar → CONFIRMED | POST | `/reservations/{reservationId}/demo-payment` |
+| 21 | Aynı ödeme tekrar (idempotent) | POST | `/reservations/{reservationId}/demo-payment` |
+| 22 | Odalar dolana kadar blokaj → 409 | POST | `/reservations` |
+| 23 | Kanıt: Suit için boş oda kalmadı | GET | `/availability` |
+
+### 04 Check-out ROLLBACK
+
+| No | İstek | Yöntem | Adres (`/api/v1` altında) |
+| --- | --- | --- | --- |
+| 24 | Açık konaklama bul (CHECKED_IN) | GET | `/reception/reservations` |
+| 25 | Konaklama kaydı | GET | `/reception/reservations/{stayReservationId}/stay` |
+| 26 | Hesap (bakiye) | GET | `/reception/stays/{stayId}/bill` |
+| 27 | Check-out YANLIŞ tutar → 400 | POST | `/reception/stays/{stayId}/check-out` |
+| 28 | Kanıt 1: konaklama hâlâ açık | GET | `/reception/reservations/{stayReservationId}/stay` |
+| 29 | Kanıt 2: rezervasyon hâlâ CHECKED_IN | GET | `/reservations/{stayReservationId}` |
+| 30 | Kanıt 3: hesap aynı | GET | `/reception/stays/{stayId}/bill` |
+| 31 | Kanıt 4: oda hâlâ OCCUPIED | GET | `/reception/rooms` |
+| 32 | (İsteğe bağlı) Doğru tutarla check-out | POST | `/reception/stays/{stayId}/check-out` |
+
+### 05 Yönetici silme (DELETE)
+
+| No | İstek | Yöntem | Adres (`/api/v1` altında) |
+| --- | --- | --- | --- |
+| 33 | Deneme sezonu oluştur (201) | POST | `/admin/season-prices` |
+| 34 | Eski version ile sil → 409 | DELETE | `/admin/season-prices/{tempSeasonId}` |
+| 35 | Doğru version ile sil → 204 | DELETE | `/admin/season-prices/{tempSeasonId}` |
+| 36 | Tekrar sil → 404 | DELETE | `/admin/season-prices/{tempSeasonId}` |
+| 37 | Deneme odası oluştur (201) | POST | `/admin/rooms` |
+| 38 | Kullanılmamış odayı sil → 204 | DELETE | `/admin/rooms/{tempRoomId}` |
+| 39 | Suit oda tipinin version'ı | GET | `/admin/hotels/{hotelId}/room-types` |
+| 40 | Kullanılan oda tipini sil → 409 IN_USE | DELETE | `/admin/room-types/{roomTypeId}` |
+| 41 | Resepsiyonist silemez → 403 | DELETE | `/admin/room-types/{roomTypeId}` |
