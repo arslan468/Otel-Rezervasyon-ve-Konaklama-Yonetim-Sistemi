@@ -97,7 +97,7 @@ Her gün iki commit'ten sonra güncellenir. "Nasıl anlatırım" kısmı sunum h
 - Demo veri kurallardan kaçıyor mu? Hayır. Trigger'lar açık: her rezervasyon PENDING doğuyor ve durum makinesiyle ilerliyor, kilitler trigger'dan geliyor, iade kuralını V004 denetliyor. Audit kaynağı `SEED`.
 - Docker'da neden iki aşamalı imaj? Derleme aşamasında JDK ve Maven var; son imajda sadece JRE ve jar. İmaj küçük, içinde derleyici ve kaynak kod yok.
 - Veritabanı internete açık mı? Hayır. Port `127.0.0.1:1433`'e bağlı; dışarıdan yalnızca Cloudflare Tunnel üzerinden backend API'ye ulaşılıyor. Backend de `sa` ile değil, az yetkili `otel_app` ile bağlanıyor.
-- Cloudflare Tunnel nasıl çalışıyor? Mac'teki cloudflared, Cloudflare'e dışarı doğru kalıcı bir bağlantı açıyor; `api.otel.<alan-adı>`'na gelen istek bu bağlantıdan `backend:8080`'e iletiliyor. Port açmak, sabit IP veya sertifika gerekmiyor; HTTPS'i Cloudflare sağlıyor.
+- Cloudflare Tunnel nasıl çalışıyor? Mac'teki cloudflared, Cloudflare'e dışarı doğru kalıcı bir bağlantı açıyor; `otel-api` Worker'ı Workers VPC ile bu bağlantının içinden `backend:8080`'e ulaşıyor (tünelin genel adresi yok, bkz. docs/deploy.md). Port açmak, sabit IP veya sertifika gerekmiyor; HTTPS'i Cloudflare sağlıyor.
 
 **Bekleyen (kullanıcıyla):** Alan adı, Cloudflare hesabı ve Mac'te Docker Desktop + Rosetta kurulumu; ardından `docs/deploy.md` adımları. 7. gündeki check-in/out trigger'ları gelince demo verisinin konaklama ve oda durumu kısmı onlara göre güncellenecek.
 
@@ -243,7 +243,7 @@ Her gün iki commit'ten sonra güncellenir. "Nasıl anlatırım" kısmı sunum h
 - Kullanıcı istek sürerken başka otele geçerse? `useApi` eski isteği `AbortController` ile iptal eder; geç gelen eski yanıt yeni sayfanın verisini ezmez.
 - Girişte "e-posta mı yanlış parola mı" neden söylenmiyor? Hangi e-postaların kayıtlı olduğu dışarıdan öğrenilemesin diye.
 - `?next=` ile açık yönlendirme olur mu? Hayır. Yalnız `/` ile başlayan site içi yollar kabul edilir; `//site.com` reddedilir (`safeNextPath`).
-- Sayfa yenilenince Cloudflare neden 404 vermiyor? `public/_redirects` her yolu `index.html`'e yönlendiriyor; hangi sayfanın açılacağına React Router karar veriyor.
+- Sayfa yenilenince Cloudflare neden 404 vermiyor? Pages, projede `404.html` olmadığı için bilinmeyen her yola `index.html`'i veriyor (SPA davranışı; eski `_redirects` kuralı 17 Aralık'ta kaldırıldı); hangi sayfanın açılacağına React Router karar veriyor.
 
 **Sıradaki ilk komut (Gün 14):** `cd frontend && npm ci && npm run build`, ardından misafir rezervasyon/ödeme/rezervasyonlarım ekranları (Alp) ve resepsiyon ekranları (Efe).
 

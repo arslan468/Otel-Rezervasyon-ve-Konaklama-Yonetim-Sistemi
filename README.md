@@ -15,8 +15,8 @@ stored procedure, view, transaction) uygulanır; uygulama kodu bunları yalnızc
 | | Bağlantı | Not |
 | --- | --- | --- |
 | Tanıtım videosu (YouTube) | _eklenecek_ | Senaryo: [docs/video-senaryosu.md](docs/video-senaryosu.md). Çakışan rezervasyon, check-out ROLLBACK ve trigger'lar gösterilir |
-| Canlı site | _eklenecek_ | Kurulum: [docs/deploy.md](docs/deploy.md). Frontend Cloudflare Pages, API Cloudflare Tunnel |
-| Canlı API belgeleri (Swagger) | _eklenecek_ | Canlı API adresi + `/swagger-ui.html` |
+| Canlı site | https://otel.mehmetalparslan.com.tr | Kurulum: [docs/deploy.md](docs/deploy.md). Frontend Cloudflare Pages, API Worker + Cloudflare Tunnel |
+| Canlı API belgeleri (Swagger) | https://otel-api.kazem-yapi.workers.dev/swagger-ui.html | API kökü: https://otel-api.kazem-yapi.workers.dev |
 | Sürüm | `v1.0` (teslim sürümü) | Değişiklik özeti: [docs/surum-notlari.md](docs/surum-notlari.md) |
 
 <!-- Linkler gerçek adresler belli olunca buraya yazılır; tahmini veya örnek adres yazılmaz.
@@ -30,7 +30,7 @@ stored procedure, view, transaction) uygulanır; uygulama kodu bunları yalnızc
 | Backend | Java 21, Spring Boot 4.1, Spring Security (JWT, HS256), JdbcTemplate + JPA |
 | Frontend | React 19, TypeScript 7 (strict), Vite 8, React Router 8, Recharts |
 | Test | JUnit 5 + Mockito, SQL test betikleri, Postman/newman, GitHub Actions |
-| Canlı ortam | Docker Compose + Cloudflare Tunnel (backend, SQL Server), Cloudflare Pages (frontend) |
+| Canlı ortam | Docker Compose + Cloudflare Tunnel (backend, SQL Server), Workers VPC köprüsü (API), Cloudflare Pages (frontend) |
 
 ## Ödev gereksinimleri ve karşılıkları
 

@@ -50,4 +50,3 @@ bu sürümleri kurar.
 | `src/pages/` | Ekranlar; `public/` herkese açık sayfalar |
 | `src/router/` | Rota tanımları |
 | `src/styles/` | Tasarım belirteçleri, genel ve bileşen stilleri |
-| `public/_redirects` | Cloudflare Pages SPA yönlendirmesi |
