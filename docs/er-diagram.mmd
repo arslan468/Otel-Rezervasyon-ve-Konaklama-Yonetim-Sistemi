@@ -25,7 +25,7 @@
 %%   Alternatif: "erDiagram" satırından itibaren https://mermaid.live adresine yapıştırmak.
 %% FİNAL DURUM (17. gün): 24 tablonun hepsi burada; V003–V010 yeni tablo eklemedi (trigger,
 %%   procedure, view, fonksiyon ve indeks ekledi). Bu yüzden diyagram V002 sonrasıyla aynıdır.
-%%   Hangi trigger/procedure hangi tabloya yazar: docs/final-rapor.md bölüm 3.
+%%   Hangi trigger/procedure hangi tabloya yazar: docs/final-rapor.md bölüm 4.
 %% Yardımcı tablolar: calendar_dates (gece takvimi), schema_migrations (kurulum geçmişi; ilişkisi yok).
 %% =============================================================================
 erDiagram
@@ -64,6 +64,9 @@ erDiagram
     PAYMENTS |o--o{ PAYMENTS : "iade -> asıl ödeme"
     ROOMS ||--o{ CLEANING_TASKS : "temizlenir"
     STAFF |o--o{ CLEANING_TASKS : "kat görevlisi"
+    STAFF ||--o{ STAY_SERVICES : "hizmeti ekler / iptal eder"
+    STAFF ||--o{ STAY_ADJUSTMENTS : "ek ücreti yazar"
+    STAFF |o--o{ PAYMENTS : "tahsil eder (online ödemede NULL)"
     USERS |o--o{ AUDIT_LOGS : "işlemi yapan"
     RESERVATIONS ||--o{ EMAIL_OUTBOX : "onay e-postası"
 
