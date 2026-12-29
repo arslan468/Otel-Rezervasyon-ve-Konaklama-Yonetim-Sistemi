@@ -107,9 +107,9 @@ açılmaz. Entity'ler `@Immutable`: yazmalar yine kuralları uygulayan procedure
 | Madde | Durum | Nerede / kanıt |
 | --- | --- | --- |
 | Postman veya Swagger ile test, koleksiyon teslim | ✅ | `postman/` (5 klasör, 41 istek), Swagger `/swagger-ui.html`; CI `api` işi her PR'da newman ile koşar |
-| Videoda çakışan rezervasyon denemesi | ✅ hazır | `video-senaryosu.md` sahne 5 ve SQL sorgusu B |
-| Videoda başarısız check-out ROLLBACK | ✅ hazır | `video-senaryosu.md` sahne 8 |
-| Videoda tetikleyicilerin çalışması | ✅ hazır | `video-senaryosu.md` sahneler 6–9 (oda durumu, işlem geçmişi) |
+| Videoda çakışan rezervasyon denemesi | ✅ hazır | Yeniden denemek için: Postman 03 (409), SQL `tests/04` |
+| Videoda başarısız check-out ROLLBACK | ✅ hazır | Yeniden denemek için: Postman 04, SQL `tests/10` |
+| Videoda tetikleyicilerin çalışması | ✅ hazır | Yeniden denemek için: SQL `tests/05`, `tests/09`, `tests/10` (oda durumu, işlem geçmişi) |
 | Tanıtım videosu YouTube'a yüklendi | ✅ | https://youtu.be/HNh0-ULfQwg |
 
 ## 7. Proje çıktısı (teslim edilecekler)
