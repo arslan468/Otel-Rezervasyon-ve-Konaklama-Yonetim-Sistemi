@@ -14,7 +14,7 @@ stored procedure, view, transaction) uygulanır; uygulama kodu bunları yalnızc
 
 | | Bağlantı | Not |
 | --- | --- | --- |
-| Tanıtım videosu (YouTube) | https://youtu.be/HNh0-ULfQwg | Senaryo: [docs/video-senaryosu.md](docs/video-senaryosu.md). Çakışan rezervasyon, check-out ROLLBACK ve trigger'lar gösterilir |
+| Tanıtım videosu (YouTube) | https://youtu.be/HNh0-ULfQwg | Çakışan rezervasyon, check-out ROLLBACK ve trigger'lar gösterilir |
 | Canlı site | https://otel.mehmetalparslan.com.tr | Kurulum: [docs/deploy.md](docs/deploy.md). Frontend Cloudflare Pages, API Worker + Cloudflare Tunnel |
 | Canlı API belgeleri (Swagger) | https://otel-api.kazem-yapi.workers.dev/swagger-ui.html | API kökü: https://otel-api.kazem-yapi.workers.dev |
 | Sürüm | `v1.0` (teslim sürümü) | Değişiklik özeti: [docs/surum-notlari.md](docs/surum-notlari.md) |
@@ -54,7 +54,7 @@ stored procedure, view, transaction) uygulanır; uygulama kodu bunları yalnızc
 | Misafir, resepsiyon, yönetici ekranları | `frontend/src/pages/{public,guest,reception,admin}`; yönetici ekle/düzenle/sil | |
 | Yönetici silme | `DELETE` oda tipi, oda, sezon, hizmet, personel; kullanılmışsa 409 IN_USE | Postman 05 |
 | Postman/Swagger koleksiyonu | [postman/](postman/) (41 istek) | CI `api` işi |
-| Rapor, video | [docs/final-rapor.md](docs/final-rapor.md), [docs/video-senaryosu.md](docs/video-senaryosu.md) | |
+| Rapor, video | [docs/final-rapor.md](docs/final-rapor.md), [YouTube](https://youtu.be/HNh0-ULfQwg) | |
 | **Ek puan:** e-posta bildirimi | Outbox + `EmailOutboxJob` | `tests/13`, `EmailOutboxJobTest` |
 | **Ek puan:** çoklu otel | 4 otel; resepsiyonist yalnız kendi otelini görür | `fn_actor_can_act` |
 | **Ek puan:** grafikli rapor | Aylık doluluk ve tahsilat grafikleri | yönetici "Raporlar" |
@@ -100,7 +100,6 @@ cd frontend && npm ci && npm run dev       # http://localhost:5173
 | [docs/test-report.md](docs/test-report.md) | Test katmanları ve iş kuralı-kanıt matrisi |
 | [docs/index-benchmark.md](docs/index-benchmark.md) | İndeks performans karşılaştırması |
 | [docs/savunma-notlari.md](docs/savunma-notlari.md) | Hocanın soruları ve cevapları |
-| [docs/video-senaryosu.md](docs/video-senaryosu.md) | Tanıtım videosu çekim senaryosu |
 | [docs/project-contract.md](docs/project-contract.md) | Teknik sözleşme: veri sözlüğü, iş kuralları, API |
 | [docs/decisions.md](docs/decisions.md) | Tarihli tasarım kararları |
 | [docs/handover.md](docs/handover.md) | Günlük özetler ve "nasıl anlatırım" notları |

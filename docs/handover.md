@@ -314,7 +314,7 @@ Her gün iki commit'ten sonra güncellenir. "Nasıl anlatırım" kısmı sunum h
 
 **CI:** `database` işi tek dosyalık betiği boş bir veritabanına kurup yedek komutunu da deniyor. `api` işi backend'i artık `sa` değil `otel_app` ile başlatıyor; Postman senaryolarının geçmesi en az yetkinin yettiğini kanıtlıyor.
 
-**Efe:** `docs/final-rapor.md` ve `docs/video-senaryosu.md`.
+**Efe:** `docs/final-rapor.md` ve `docs/video-senaryosu.md` (video yayımlandıktan sonra kaldırıldı).
 
 **Nasıl anlatırım:**
 - Neden migration dosyaları ve bir de tek dosya? Geliştirmede sıralı ve tekrar çalıştırılabilir migration'lar; teslimde değerlendirici Python kurmadan tek dosyayla kurabilsin. İkisi aynı içerik; CI farklılaşırsa kırmızı olur.
