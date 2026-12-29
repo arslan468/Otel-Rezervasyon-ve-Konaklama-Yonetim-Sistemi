@@ -110,7 +110,7 @@ açılmaz. Entity'ler `@Immutable`: yazmalar yine kuralları uygulayan procedure
 | Videoda çakışan rezervasyon denemesi | ✅ hazır | `video-senaryosu.md` sahne 5 ve SQL sorgusu B |
 | Videoda başarısız check-out ROLLBACK | ✅ hazır | `video-senaryosu.md` sahne 8 |
 | Videoda tetikleyicilerin çalışması | ✅ hazır | `video-senaryosu.md` sahneler 6–9 (oda durumu, işlem geçmişi) |
-| Tanıtım videosu YouTube'a yüklendi | ⏳ | Çekim ve yükleme ekipte. Link README'deki "Video ve canlı site" bölümüne yazılacak |
+| Tanıtım videosu YouTube'a yüklendi | ✅ | https://youtu.be/HNh0-ULfQwg |
 
 ## 7. Proje çıktısı (teslim edilecekler)
 
@@ -135,7 +135,7 @@ açılmaz. Entity'ler `@Immutable`: yazmalar yine kuralları uygulayan procedure
 
 ## 9. Teslimden önce elle yapılacaklar
 
-1. Videoyu `docs/video-senaryosu.md` sırasıyla çek, YouTube'a yükle (liste dışı olabilir), linki README'ye yaz.
+1. ✅ Video YouTube'a yüklendi, linki README'de ve raporda: https://youtu.be/HNh0-ULfQwg
 2. Canlıya alma isteniyorsa `docs/deploy.md`: Mac'te `.env` (JWT_SECRET_BASE64, DEMO_PASSWORD,
    DB_PASSWORD, MSSQL_SA_PASSWORD, isteğe bağlı MAIL_*), Docker, Cloudflare Tunnel ve Pages. Linki README'ye yaz.
 3. Sunum öncesi `python3 scripts/migrate.py backup` ile yedek al.

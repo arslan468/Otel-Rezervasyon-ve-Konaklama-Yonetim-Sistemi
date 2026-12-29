@@ -14,7 +14,7 @@ stored procedure, view, transaction) uygulanır; uygulama kodu bunları yalnızc
 
 | | Bağlantı | Not |
 | --- | --- | --- |
-| Tanıtım videosu (YouTube) | _eklenecek_ | Senaryo: [docs/video-senaryosu.md](docs/video-senaryosu.md). Çakışan rezervasyon, check-out ROLLBACK ve trigger'lar gösterilir |
+| Tanıtım videosu (YouTube) | https://youtu.be/HNh0-ULfQwg | Senaryo: [docs/video-senaryosu.md](docs/video-senaryosu.md). Çakışan rezervasyon, check-out ROLLBACK ve trigger'lar gösterilir |
 | Canlı site | https://otel.mehmetalparslan.com.tr | Kurulum: [docs/deploy.md](docs/deploy.md). Frontend Cloudflare Pages, API Worker + Cloudflare Tunnel |
 | Canlı API belgeleri (Swagger) | https://otel-api.kazem-yapi.workers.dev/swagger-ui.html | API kökü: https://otel-api.kazem-yapi.workers.dev |
 | Sürüm | `v1.0` (teslim sürümü) | Değişiklik özeti: [docs/surum-notlari.md](docs/surum-notlari.md) |

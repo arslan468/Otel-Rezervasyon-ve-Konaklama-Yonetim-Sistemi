@@ -7,6 +7,7 @@
 | **Ekip** | Grup 17: Mehmet Alp ARSLAN ([arslan468](https://github.com/arslan468)), Efe Burak TİRYAKİ ([EfeBurak-Tiryaki](https://github.com/EfeBurak-Tiryaki)) |
 | **Depo** | https://github.com/arslan468/Otel-Rezervasyon-ve-Konaklama-Yonetim-Sistemi |
 | **Canlı site** | https://otel.mehmetalparslan.com.tr |
+| **Tanıtım videosu** | https://youtu.be/HNh0-ULfQwg |
 | **Rapor tarihi** | 27 Aralık 2026, `main` dalının `ebabfe7` sürümü |
 
 > Bu rapordaki nesne sayıları, sorgu çıktıları ve ölçümler 27 Aralık 2026'da boş bir SQL Server 2022
