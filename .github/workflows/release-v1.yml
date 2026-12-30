@@ -1,0 +1,63 @@
+# ==============================================================================
+# SÜRÜM YAYINI (v1.0): GitHub Actions ile zamanlanmış GitHub Release
+# ------------------------------------------------------------------------------
+# NE YAPAR?
+#   1 Ocak 2027 saat 02.00'de (Türkiye) main dalının o anki son commit'ine v1.0 etiketini koyar
+#   ve docs/v1.0-yayin-notu.md metniyle bir GitHub Release yayınlar.
+#
+# NEDEN ubuntu-latest?
+#   İş GitHub'ın kendi sunucusunda çalışır. deploy.yml ise Mac'teki self-hosted runner'ı
+#   kullanır; burada o seçilseydi Mac kapalıyken yayın yapılamazdı.
+#
+# NEDEN 23.00 YAZIYOR?
+#   GitHub cron saatleri UTC'dir. Türkiye UTC+3 olduğu için 1 Ocak 02.00 = 31 Aralık 23.00 UTC.
+#
+# NEDEN BİRDEN FAZLA SAAT VAR?
+#   GitHub zamanlanmış işleri yoğunlukta geciktirebilir veya atlayabilir. İlk deneme kaçarsa
+#   sonrakiler devreye girer. Release zaten varsa iş hiçbir şey yapmadan biter; bu yüzden
+#   tekrar çalışması (ertesi yıllardaki 31 Aralık dahil) zararsızdır.
+#
+# BAĞLANTILAR
+#   Sürüm adı README.md'deki "Sürüm" satırı ve docs/surum-notlari.md ile aynıdır.
+#   Zamanlanmış işler yalnız main'deki dosyadan çalışır: bu dosya main'e birleşmeden yayın olmaz.
+# ==============================================================================
+name: Sürüm yayını
+
+on:
+  schedule:
+    - cron: '0,10,25,45 23 31 12 *'   # 31 Aralık 23.00, 23.10, 23.25, 23.45 UTC
+  workflow_dispatch:                  # yedek yol: Actions sekmesinden elle başlatma
+
+# Etiket ve release oluşturmak depoya yazmaktır; işe yalnız bu yetki verilir.
+permissions:
+  contents: write
+
+# İki deneme üst üste binerse ikincisi bekler; aynı etiketi aynı anda oluşturmaya çalışmazlar.
+concurrency:
+  group: release-v1
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: v1.0 yayınla
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4     # yayın notu dosyasını okuyabilmek için depoyu indir
+      - name: v1.0 release oluştur
+        env:
+          GH_TOKEN: ${{ github.token }}        # GitHub'ın bu işe verdiği geçici anahtar
+          GH_REPO: ${{ github.repository }}    # gh komutunun çalışacağı depo
+        run: |
+          # Saat koruması: iş elle erken başlatılsa bile 1 Ocak 02.00'den önce yayın yapılmaz.
+          yayin_ani=$(date -u -d '2026-12-31T23:00:00Z' +%s)
+          if [ "$(date -u +%s)" -lt "$yayin_ani" ]; then
+            echo "Yayın saati gelmedi, çıkılıyor."
+            exit 0
+          fi
+          # Tekrar koruması: önceki deneme yayınladıysa dokunma.
+          if gh release view v1.0 >/dev/null 2>&1; then
+            echo "v1.0 zaten yayında."
+            exit 0
+          fi
+          # Etiket yoksa GitHub onu varsayılan dalın (main) son commit'inde kendisi oluşturur.
+          gh release create v1.0 --title 'v1.0' --notes-file docs/v1.0-yayin-notu.md --latest
